@@ -1,8 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,fresh,outcome,reason,chooseRival,buy,cost,play,advance,restore,milestones,unlocked,levelInfo,OFFLINE_LIMIT} from '../public/engine.mjs';
-import {makeDB} from '../scripts/local-db.mjs';
-import worker from '../dist/server/index.js';
+import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,fresh,outcome,reason,chooseRival,buy,cost,play,advance,restore,milestones,unlocked,levelInfo,OFFLINE_LIMIT} from '../public/engine.js';
 
 test('alle 25 Paare stimmen mit den zehn RPSLS-Regeln überein',()=>{
   const matrix=[[0,-1,1,1,-1],[1,0,-1,1,-1],[-1,1,0,-1,1],[-1,-1,1,0,1],[1,1,-1,-1,0]];
@@ -98,63 +96,4 @@ test('Speicherformat, ungültige Daten und JSON-Rundreise',()=>{
   const bad=restore({...s,coins:-3,rival:999,history:[2,8,'1',-1],up:{coin:999,idle:0,boost:9},settings:{theme:99},lastAt:now+1},now);
   assert.equal(bad.coins,0);assert.equal(bad.rival,0);assert.equal(bad.up.coin,10);
   assert.deepEqual(bad.history,[2]);assert.equal(bad.up.boost,0);assert.equal(bad.settings.theme,0);assert.equal(bad.lastAt,now);
-});
-
-test('Worker liefert Spiel, sichert Spielstände und wertet Server-Duelle atomar',async t=>{
-  const DB=makeDB();
-  const clock=t.mock.method(Date,'now',()=>10000000000);
-  const req=(path,method='GET',data,token)=>worker.fetch(new Request('https://arena.example'+path,{
-    method,headers:{...(data?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},
-    body:data?JSON.stringify(data):undefined
-  }),{DB});
-  const root=await req('/');
-  assert.equal(root.status,200);assert.match(await root.text(),/RPSLS/);
-  assert.equal((await req('/app.mjs')).status,200);
-  assert.equal((await req('/art/rock.png')).status,200);
-  assert.equal((await req('/api/save')).status,401);
-  assert.deepEqual((await (await req('/api/ranks')).json()).entries,[]);
-  const created=await req('/api/profile','POST',{});
-  assert.equal(created.status,201);
-  const {token}=await created.json();
-  const save=fresh();
-  save.coins=9999;save.xp=8000;
-  const put=await req('/api/save','PUT',{save,rev:0},token);
-  assert.equal(put.status,200);
-  assert.equal((await req('/api/save','PUT',{save,rev:0},token)).status,409);
-  assert.equal((await (await req('/api/save','GET',undefined,token)).json()).save.coins,9999);
-  assert.equal((await req('/api/run','POST',{label:'<script>'},token)).status,400);
-  const open=await req('/api/run','POST',{label:'Mein Rekord',wins:999},token);
-  assert.equal(open.status,200);
-  let {run}=await open.json();
-  assert.equal(run.wins,0);assert.equal(run.bot,undefined);
-  assert.equal((await req('/api/run','POST',{label:'Mein Rekord'},token)).status,409);
-  assert.equal((await req('/api/move','POST',{move:8,round:0,runId:run.id},token)).status,400);
-  assert.equal((await req('/api/move','POST',{move:0,round:0,runId:'wrong'},token)).status,409);
-  let wins=0,draws=0;
-  for(let j=0;j<12;j++){
-    clock.mock.mockImplementation(()=>10000000000+j*700);
-    const move=j%5, payload={move,round:j,runId:run.id,points:9999};
-    const pair=await Promise.all([req('/api/move','POST',payload,token),req('/api/move','POST',payload,token)]);
-    assert.deepEqual(pair.map(r=>r.status).sort(),[200,409]);
-    run=(await pair.find(r=>r.ok).json()).run;
-    const result=outcome(move,run.last.bot);
-    if(result===1) wins++;
-    if(result===0) draws++;
-    assert.equal(run.last.result,result);assert.equal(run.points,wins*2+draws);
-    assert.equal(run.round,j+1);assert.equal(run.finished,j===11);
-    if(j===0) assert.equal((await req('/api/move','POST',{move,round:1,runId:run.id},token)).status,429);
-  }
-  assert.deepEqual((await (await req('/api/ranks')).json()).entries,[{label:'Mein Rekord',wins,points:wins*2+draws}]);
-  assert.equal((await req('/api/profile','DELETE',undefined,token)).status,200);
-  assert.deepEqual((await (await req('/api/ranks')).json()).entries,[]);
-});
-
-test('Anonyme Online-Profile haben ein tägliches Erstellungslimit',async()=>{
-  const DB=makeDB();
-  for(let i=0;i<9;i++){
-    const response=await worker.fetch(new Request('https://arena.example/api/profile',{
-      method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:'{}'
-    }),{DB});
-    assert.equal(response.status,i<8?201:429);
-  }
 });

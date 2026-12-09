@@ -1,20 +1,31 @@
 import {createServer} from 'node:http';
-import {Readable} from 'node:stream';
-import {makeDB} from './local-db.mjs';
-import worker from '../dist/server/index.js';
-const DB=makeDB();
-const server=createServer(async (req,res)=>{
-  const headers=new Headers(req.headers);
-  const url='http://'+headers.get('host')+req.url;
-  if(headers.get('origin')) headers.set('origin',new URL(url).origin);
-  const init={method:req.method,headers};
-  if(!['GET','HEAD'].includes(req.method)) Object.assign(init,{body:Readable.toWeb(req),duplex:'half'});
-  const response=await worker.fetch(new Request(url,init),{DB});
-  res.writeHead(response.status,Object.fromEntries(response.headers));
-  res.end(Buffer.from(await response.arrayBuffer()));
-});
-const portArg=process.argv.indexOf('--port');
-const hostArg=process.argv.indexOf('--host');
-const port=Number(portArg>=0?process.argv[portArg+1]:process.env.PORT)||5173;
-const host=hostArg>=0?process.argv[hostArg+1]:'127.0.0.1';
-server.listen(port,host,()=>console.log('Arena Preview auf Port '+port));
+import {readFile,readdir} from 'node:fs/promises';
+import {extname} from 'node:path';
+
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp'};
+const assets=new Map();
+for(const file of await readdir('dist',{recursive:true})){
+  const type=types[extname(file)];
+  if(type) assets.set(file,{type,body:await readFile('dist/'+file)});
+}
+
+function option(name,fallback){
+  const index=process.argv.indexOf(name);
+  return index===-1?fallback:process.argv[index+1];
+}
+const host=option('--host','127.0.0.1');
+const port=Number(option('--port',process.env.PORT??'5173'));
+const base='/'+option('--base','').replace(/^\/+|\/+$/g,'');
+const prefix=base==='/'?base:base+'/';
+
+createServer((req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname;
+  const file=path.startsWith(prefix)?path.slice(prefix.length)||'index.html':null;
+  const asset=assets.get(file);
+  if(!asset||!['GET','HEAD'].includes(req.method)){
+    res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});
+    return res.end('Seite nicht gefunden');
+  }
+  res.writeHead(200,{'Content-Type':asset.type,'Cache-Control':'no-store'});
+  res.end(req.method==='HEAD'?undefined:asset.body);
+}).listen(port,host,()=>console.log('Arena Preview: http://'+host+':'+port+prefix));

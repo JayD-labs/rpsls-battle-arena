@@ -1,35 +1,29 @@
-import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,trainingSeconds,chooseRival,reason,play,buy,advance} from './engine.mjs';
+import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,trainingSeconds,chooseRival,reason,play,buy,advance} from './engine.js';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const fmt=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
 const num=n=>fmt.format(n);
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const icon=name=>'<span class="icon" aria-hidden="true" style="--symbol:url(/art/i-'+name+'.png)"></span>';
-const art=(id,cls='')=>'<img class="'+cls+'" src="/art/'+id+'.png" alt="" width="112" height="112" draggable="false">';
+const icon=name=>'<span class="icon" aria-hidden="true" style="--symbol:url(./art/i-'+name+'.png)"></span>';
+const art=(id,cls='')=>'<img class="'+cls+'" src="./art/'+id+'.png" alt="" width="112" height="112" draggable="false">';
 const smallArt=i=>art(FIGURES[i].id,'mini-art');
 const attr=(key,value)=>key+'="'+escapeHTML(value)+'"';
 const progress=(value,max,label,extra='')=>'<progress '+attr('aria-label',label)+' value="'+Math.min(max,value)+'" max="'+max+'" class="'+extra+'"></progress>';
 const button=(label,action,options={})=>'<button type="button" class="button '+(options.class??'')+'" data-action="'+action+'" '+(options.data??'')+(options.disabled?' disabled':'')+'>'+label+'</button>';
 const resultName={1:'Sieg',0:'Unentschieden','-1':'Niederlage'};
 const resultClass={1:'win',0:'draw','-1':'loss'};
-const RANK_ROUNDS=12;
-const KEY='rpsls-arena-v1', ONLINE='rpsls-arena-online-v1';
+const KEY='rpsls-arena-v1';
 const pages={
   arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],statistik:['Statistiken','chart'],
   bestenliste:['Bestenliste','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings']
 };
 let storageOK=true, stored='';
-function storedObject(key) {
-  try {
-    const raw=localStorage.getItem(key);
-    if(key===KEY) stored=raw??'';
-    return JSON.parse(raw);
-  }catch{return null;}
-}
 let s=fresh();
-try {const raw=storedObject(KEY); if(raw) s=restore(raw);}catch{}
-let online={token:null,rev:0,auto:false,...storedObject(ONLINE)};
-let page='', locked=false, syncing=false, cloudConflict=false, dirty=false, rank=null, ranked=false, ranking=[], rankingsStatus='idle';
+try {
+  stored=localStorage.getItem(KEY)??'';
+  if(stored) s=restore(JSON.parse(stored));
+}catch{}
+let page='', locked=false;
 let last=null, stage='ready', pending=chooseRival(s.rival,s.history), showTutorial=!s.settings.tutorial;
 let audio, toastTimer, lastPersist=0, focusOnRoute=false;
 const startBonus=advance(s,Date.now()).passive;
@@ -43,11 +37,7 @@ function announce(message) {
   toastTimer=setTimeout(()=>toast.classList.remove('visible'),4200);
 }
 function report(err){announce(err instanceof Error?err.message:'Die Aktion konnte nicht abgeschlossen werden.');}
-function saveOnline(){
-  try{localStorage.setItem(ONLINE,JSON.stringify(online));}catch{storageOK=false;}
-}
-function persist(change=true) {
-  if(change) dirty=true;
+function persist() {
   const snapshot=JSON.stringify(s);
   try{localStorage.setItem(KEY,snapshot);stored=snapshot;storageOK=true;}catch{storageOK=false;}
   lastPersist=Date.now();
@@ -84,15 +74,13 @@ function header() {
   document.body.dataset.motion=motion()?'on':'off';
 }
 const heading=(title,desc,actions='')=>'<div class="heading"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+actions+'</div>';
-const statusText=()=>ranked ? 'WERTUNGSDUELL' : 'FREIES SPIEL';
 function sideRival() {
-  const i=ranked?3:s.rival, r=RIVALS[i], wins=s.rivalWins[i];
+  const i=s.rival, r=RIVALS[i], wins=s.rivalWins[i];
   return '<aside class="glass rival-side" id="rival-side"><h2><i class="live-dot"></i> Aktiver Gegner</h2>'
     +'<div class="rival-profile" style="--rival:'+r.color+'">'+art('rival-'+i)+'<div><strong>'+r.name+'</strong><small>'+r.tier+'</small></div></div>'
     +'<p class="quote">„'+r.line+'“</p><div class="side-divider"></div>'
-    +(ranked?'<div class="progress-label"><span>Gewertete Runden</span><strong data-rival-counter>'+(rank?.round??0)+' / '+RANK_ROUNDS+'</strong></div>'+progress(rank?.round??0,RANK_ROUNDS,'Runden im Wertungsduell'):
-    '<div class="progress-label"><span>Gegnerfortschritt</span><strong data-rival-counter>'+Math.min(wins,r.goal)+' / '+r.goal+'</strong></div>'+progress(wins,r.goal,'Siege gegen '+r.name)+'<small data-rival-completion>'+(wins>=r.goal?'Gegner bezwungen':'Siege bis zum Bezwingen')+'</small>')
-    +(ranked?button('Freies Spiel','rank-leave',{class:'subtle full'}):'<a class="button subtle full" href="#gegner">Gegner wechseln</a>')+'</aside>';
+    +'<div class="progress-label"><span>Gegnerfortschritt</span><strong data-rival-counter>'+Math.min(wins,r.goal)+' / '+r.goal+'</strong></div>'+progress(wins,r.goal,'Siege gegen '+r.name)+'<small data-rival-completion>'+(wins>=r.goal?'Gegner bezwungen':'Siege bis zum Bezwingen')+'</small>'
+    +'<a class="button subtle full" href="#gegner">Gegner wechseln</a></aside>';
 }
 const metrics=()=>[
   ['Runden',rounds(s),'arena'],['Siege',s.wins,'trophy'],['Niederlagen',s.losses,'shield'],['Unentschieden',s.draws,'stack'],['Winrate',num(rate(s))+' %','target'],
@@ -104,22 +92,22 @@ function smallScore() {
   return '<h2>'+icon('chart')+' Live-Scoreboard</h2><dl class="small-score">'+metrics().map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+metricValue(value)+'</dd></div>').join('')+'</dl><a class="side-link" href="#statistik">Alle Statistiken</a>';
 }
 function duel() {
-  const i=ranked?3:s.rival, r=RIVALS[i];
+  const i=s.rival, r=RIVALS[i];
   const visible=last && stage==='revealed';
   const player=visible?FIGURES[last.player]:null, bot=visible?FIGURES[last.bot]:null;
   const effect=visible?resultClass[last.result]:'';
-  const stateLabel=stage==='rolling'?'Gegnerzug wird aufgedeckt':visible?(last.ranked&&rank?.finished?'Duell beendet · '+rank.points+' Punkte':resultName[last.result]):'Bereit zum Duell';
+  const stateLabel=stage==='rolling'?'Gegnerzug wird aufgedeckt':visible?resultName[last.result]:'Bereit zum Duell';
   const commentary=visible?reason(last.player,last.bot):stage==='rolling'?'Die Züge stehen fest.':'Wähle unten eine der fünf Figuren.';
-  const payout=visible&&!last.ranked?'<div class="payout">'+icon('coin')+' +'+num(last.coins)+' &nbsp; '+icon('bolt')+' +'+num(last.xp)+' XP</div>':visible && last.ranked?'<div class="payout">'+icon('trophy')+' '+rank.points+' Punkte · Runde '+rank.round+' / '+RANK_ROUNDS+'</div>':'';
+  const payout=visible?'<div class="payout">'+icon('coin')+' +'+num(last.coins)+' &nbsp; '+icon('bolt')+' +'+num(last.xp)+' XP</div>':'';
   return '<div class="duel '+stage+' '+effect+'" data-fx="'+s.settings.fx+'" data-theme="'+s.settings.theme+'" style="--op:'+r.color+'">'
-    +'<div class="duel-top"><span><i class="live-dot"></i> '+statusText()+'</span><span>'+(ranked?'RUNDE '+Math.min(RANK_ROUNDS,(rank?.round??0)+(rank?.finished?0:1))+'/'+RANK_ROUNDS:'RUNDE '+num(rounds(s)+(last&&stage!=='ready'?0:1)))+'</span></div>'
+    +'<div class="duel-top"><span><i class="live-dot"></i> FREIES SPIEL</span><span>RUNDE '+num(rounds(s)+(last&&stage!=='ready'?0:1))+'</span></div>'
     +'<div class="fighters"><div class="fighter player"><div class="fighter-label">DU</div><div class="plinth" style="--fighter:'+(player?.color??'#79f0c6')+'">'+art(player?.id??'crest')+'</div><strong>'+(player?.name??'Herausforderer')+'</strong></div>'
     +'<div class="versus" aria-hidden="true"><span>VS</span></div><div class="fighter enemy"><div class="fighter-label">'+r.name+'</div><div class="plinth" style="--fighter:'+(bot?.color??r.color)+'">'+art(bot?.id??('rival-'+i))+'</div><strong>'+(bot?.name??r.tier)+'</strong></div></div>'
     +'<div class="battle-message" role="status" aria-live="polite"><strong>'+stateLabel+'</strong><p>'+commentary+'</p>'+payout+'</div></div>';
 }
 function choiceGrid(){
   return '<div class="choice-title"><h2>Wähle deine Figur</h2><span class="keyboard-hint">Tasten <kbd>1</kbd>–<kbd>5</kbd></span></div>'
-    +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked||Boolean(ranked&&rank?.finished))+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong></button>').join('')+'</div>';
+    +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked)+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong></button>').join('')+'</div>';
 }
 function tutorial(){
   if(!showTutorial) return '';
@@ -128,7 +116,6 @@ function tutorial(){
 function arena(){
   return heading('Battle Arena','Schere, Stein, Papier, Echse, Spock.', '<button type="button" class="button subtle how" data-action="tutorial-show">'+icon('help')+' Kurzanleitung</button>')
     +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div>'
-    +(ranked&&rank?.finished?'<div class="run-end"><a href="#bestenliste" class="button accent">Online-Rekord ansehen</a>'+button('Freies Spiel','rank-leave',{class:'subtle'})+'</div>':'')
     +'</section>'+tutorial()+'</div>'+sideRival()+'<aside class="glass score-side" id="small-score">'+smallScore()+'</aside></div>';
 }
 function renderShop(){
@@ -180,14 +167,8 @@ function renderRules(){
 }
 const personalRows=()=>[['Längste Siegesserie',num(s.bestStreak)+' Siege'],['Höchstes Level','Level '+levelInfo(s.xp).level],['Siege insgesamt',num(s.wins)],['Verdiente Battle Coins',num(s.earned)],...RIVALS.map((r,i)=>[r.name,num(s.rivalWins[i])+' Siege'])];
 function renderRanks(){
-  const live=rank&&!rank.finished, status=rankingsStatus;
-  return heading('Bestenliste','Persönliche Rekorde und gewertete Online-Duelle.')
-    +'<div class="grid two rank-layout"><section class="glass item"><h2>'+icon('trophy')+' Persönliche Rekorde</h2>'+table(['Rekord','Wert'],personalRows())+'</section>'
-    +'<section class="glass item"><h2>'+icon('globe')+' Online-Rangliste</h2><p>Spiele 12 gewertete Runden gegen NOVA. Ein Sieg bringt 2 Punkte, ein Unentschieden 1 Punkt. Pro Profil zählt das beste abgeschlossene Duell.</p>'
-    +(rank?'<p class="rank-score">'+(rank.finished?'Letztes Duell':'Laufendes Duell')+' · '+rank.points+' Punkte · '+rank.round+'/'+RANK_ROUNDS+' Runden</p>':'')
-    +(live?button('Duell fortsetzen','rank-resume',{class:'accent'}):button('Wertungsduell starten','rank-start',{class:'accent'}))
-    +(status==='loading'?'<p role="status">Rangliste wird geladen …</p>':status==='error'?'<p>Die Online-Rangliste ist gerade nicht erreichbar.</p>'+button('Erneut laden','rank-refresh',{class:'subtle'}):ranking.length?table(['Platz','Name','Punkte','Siege'],ranking.map((x,i)=>[i+1,escapeHTML(x.label),x.points,x.wins])):'<p>Die ersten abgeschlossenen Duelle erscheinen hier.</p>')
-    +'</section></div>';
+  return heading('Bestenliste','Deine persönlichen Arena-Rekorde.')
+    +'<section class="glass item"><h2>'+icon('trophy')+' Persönliche Rekorde</h2>'+table(['Rekord','Wert'],personalRows())+'</section>';
 }
 function select(label,action,names,value,max){
   return '<label class="setting-row"><span>'+label+'</span><select data-option="'+action+'">'+names.slice(0,max+1).map((name,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';
@@ -198,11 +179,9 @@ function renderSettings(){
     +'<label class="setting-row"><span>Animationen</span><input type="checkbox" class="toggle" data-option="motion" '+(s.settings.motion?'checked':'')+'></label>'
     +select('Karten-Design','theme',THEMES,s.settings.theme,s.up.cards)+select('Kampfeffekt','fx',EFFECTS,s.settings.fx,s.up.fx)
     +button('Kurzanleitung öffnen','tutorial-show',{class:'subtle'})+'</section>'
-    +'<section class="glass item"><h2>Spielstand auf diesem Gerät</h2><p>'+(storageOK?'Dein Spielstand wird automatisch im Browser gespeichert.':'Der Browser erlaubt momentan keine lokale Speicherung. Sichere deinen Spielstand als JSON.')+'</p><div class="button-row">'
-    +button('JSON exportieren','export',{class:'accent'})+button('JSON importieren','import',{class:'subtle'})+'</div>'+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section>'
-    +'<section class="glass item"><h2>Online-Sicherung</h2><p>Auf Wunsch speichert die Arena deinen Fortschritt automatisch in einem anonymen Online-Profil. Der Zugriffsschlüssel bleibt in diesem Browser.</p>'
-    +(online.token?'<label class="setting-row"><span>Automatisch online sichern</span><input type="checkbox" class="toggle" data-option="cloud" '+(online.auto?'checked':'')+'></label><div class="button-row">'+button('Jetzt online sichern','cloud-push',{class:'subtle'})+button('Online-Spielstand laden','cloud-pull',{class:'subtle'})+'</div>'+button('Online-Profil löschen','cloud-delete',{class:'danger'}):button('Online-Sicherung aktivieren','cloud-enable',{class:'accent'}))
-    +'</section><section class="glass item"><h2>Datenschutz</h2><p>Für das freie Spiel brauchst du kein Konto. Die Arena nutzt keine Werbetracker und keine externen KI-Dienste.</p><p>Wenn du ein Wertungsduell beginnst, werden dein gewählter Name, Duell und Rekord serverseitig gespeichert. Der Name und der beste Wert sind öffentlich sichtbar. Nutze einen Spitznamen. Ein täglich wechselnder Hash der Verbindung begrenzt die Anzahl neuer Profile.</p><p>Über „Online-Profil löschen“ kannst du deine Online-Daten einschließlich Ranglisteneintrag entfernen.</p></section></div>';
+
+    +'<section class="glass item"><h2>Spielstand</h2><p>'+(storageOK?'Dein Spielstand wird automatisch in diesem Browser gespeichert.':'Der Browser erlaubt momentan keine lokale Speicherung.')+'</p><p>Lade eine JSON-Datei als Sicherung herunter. Du kannst sie auf einem anderen Gerät oder unter einer anderen Adresse wieder importieren.</p><div class="button-row">'
+    +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+'</div>'+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
 }
 const views={arena,upgrades:renderShop,gegner:renderRivals,statistik:renderStats,bestenliste:renderRanks,erfolge:renderAchievements,regeln:renderRules,einstellungen:renderSettings};
 function renderView(preserve=true) {
@@ -225,7 +204,6 @@ function route(){
   renderView(false);
   if(focusOnRoute){window.scrollTo(0,0);$('#content').focus({preventScroll:true});}
   focusOnRoute=true;
-  if(page==='bestenliste') loadRankings();
 }
 function decodeURIComponentSafe(value){try{return decodeURIComponent(value);}catch{return '';}}
 function go(target) {
@@ -238,11 +216,11 @@ function dismissTutorial(){
 function refreshArena(){
   if(page!=='arena') return;
   $('#duel').innerHTML=duel();
-  for(const control of $('#choices').querySelectorAll('button')) control.setAttribute('aria-disabled',String(locked||Boolean(ranked&&rank?.finished)));
+  for(const control of $('#choices').querySelectorAll('button')) control.setAttribute('aria-disabled',String(locked));
   updateArenaScore();
   const active=$('#rival-side');
-  const current=ranked?(rank?.round??0):s.rivalWins[s.rival];
-  const goal=ranked?RANK_ROUNDS:RIVALS[s.rival].goal;
+  const current=s.rivalWins[s.rival];
+  const goal=RIVALS[s.rival].goal;
   active.querySelector('[data-rival-counter]').textContent=Math.min(current,goal)+' / '+goal;
   active.querySelector('progress').value=Math.min(current,goal);
   const completed=active.querySelector('[data-rival-completion]');
@@ -272,41 +250,32 @@ function playSound(result) {
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function move(i) {
-  if(locked||page!=='arena'||(ranked&&(!rank||rank.finished))) return;
+  if(locked||page!=='arena') return;
   updateFromStorage();
   const bot=pending;
   advance(s,Date.now(),!document.hidden);
   locked=true;stage='rolling';refreshArena();
   if(s.settings.sound) try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
-  const pause=delay(ranked?690:motion()?480:45);
-  let banner=[];
+  const pause=delay(motion()?480:45);
+  const banner=[];
   try {
-    if(ranked){
-      const data=await api('/api/move','POST',{move:i,runId:rank.id,round:rank.round});
-      rank=data.run;
-      last={...rank.last,ranked:true};
-      if(rank.finished&&data.record) banner.push('Neuer Online-Rekord');
-    }else{
-      const data=play(s,i,bot);
-      last={player:i,bot,...data};
-      pending=chooseRival(s.rival,s.history);
-      if(data.levels) banner.push('Level '+levelInfo(s.xp).level+' erreicht');
-      if(data.defeated) banner.push(RIVALS[s.rival].name+' bezwungen');
-      banner.push(...data.newRivals.map(r=>r.name+' freigeschaltet'),...data.achievements);
-      if(showTutorial){showTutorial=false;s.settings.tutorial=true;$('.tutorial')?.remove();}
-      persist();
-    }
+    const data=play(s,i,bot);
+    last={player:i,bot,...data};
+    pending=chooseRival(s.rival,s.history);
+    if(data.levels) banner.push('Level '+levelInfo(s.xp).level+' erreicht');
+    if(data.defeated) banner.push(RIVALS[s.rival].name+' bezwungen');
+    banner.push(...data.newRivals.map(r=>r.name+' freigeschaltet'),...data.achievements);
+    if(showTutorial){showTutorial=false;s.settings.tutorial=true;$('.tutorial')?.remove();}
+    persist();
     await pause;
     stage='revealed';
     playSound(last.result);
   }catch(e){
     stage=last?'revealed':'ready';
     report(e);
-    try{if(ranked) rank=(await api('/api/profile')).run;}catch{}
   }finally{
     locked=false;
-    if(page==='arena'&&ranked&&rank?.finished) renderView();
-    else refreshArena();
+    refreshArena();
     header();
     if(banner.length) announce(banner.join(' · '));
   }
@@ -328,85 +297,21 @@ function confirm(title,description,label,run,danger=false) {
     $('#modal').close();Promise.resolve().then(run).catch(report);
   });
 }
-async function api(path,method='GET',data) {
-  const headers={};
-  if(data!==undefined) headers['Content-Type']='application/json';
-  if(online.token) headers.Authorization='Bearer '+online.token;
-  let response;
-  try{response=await fetch(path,{method,headers,body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(9000)});}
-  catch{throw new Error('Die Online-Dienste sind gerade nicht erreichbar.');}
-  const parsed=await response.json().catch(()=>({}));
-  if(!response.ok){const e=new Error(parsed.error??'Die Online-Anfrage ist fehlgeschlagen.');e.status=response.status;throw e;}
-  return parsed;
-}
-async function identity(){
-  if(online.token) return;
-  const data=await api('/api/profile','POST',{});
-  online.token=data.token;online.rev=0;saveOnline();
-}
-async function cloudPush(manual=false) {
-  if(syncing||cloudConflict&&!manual||!online.token||(!manual&&!online.auto)) return;
-  syncing=true;
-  try{
-    dirty=false;
-    const {rev}=await api('/api/save','PUT',{save:s,rev:online.rev});
-    online.rev=rev; saveOnline();cloudConflict=false;
-    if(manual) announce('Online-Spielstand gespeichert.');
-  }catch(e){
-    dirty=true;
-    if(e.status===409) cloudConflict=true;
-    if(manual||cloudConflict) report(e);
-  }finally{syncing=false;}
-}
-async function loadRankings(){
-  rankingsStatus='loading';
-  if(page==='bestenliste') renderView();
-  try{
-    const [board,profile]=await Promise.all([api('/api/ranks'),online.token?api('/api/profile').catch(()=>null):null]);
-    ranking=board.entries; if(profile) rank=profile.run;
-    rankingsStatus='ok';
-  }catch{rankingsStatus='error';}
-  if(page==='bestenliste') renderView();
-}
-function rankStart(){
-  modal('Wertungsduell gegen NOVA','<p>Dein Spitzname und dein bester abgeschlossener Versuch erscheinen öffentlich in der Bestenliste. Du erhältst ein anonymes Profil.</p><label for="alias">Öffentlicher Spitzname</label><input id="alias" name="alias" type="text" minlength="2" maxlength="20" required autocomplete="off" autofocus><p class="form-error" role="alert"></p>',cancel+'<button class="button accent" value="confirm">Duell starten</button>',async form=>{
-    const submit=form.querySelector('button[value="confirm"]');
-    submit.disabled=true;
-    try{
-      const label=new FormData(form).get('alias').trim();
-      if(!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,19}$/u.test(label.normalize('NFC'))) throw new Error('Verwende 2–20 Zeichen: Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich oder Unterstrich.');
-      await identity();
-      rank=(await api('/api/run','POST',{label})).run;
-      $('#modal').close(); enterRank();
-    }catch(e){$('.form-error',form).textContent=e.message; if(e.status===409) loadRankings();}
-    finally{submit.disabled=false;}
-  });
-}
-function enterRank(){
-  if(locked||!rank) return;
-  ranked=true;stage=rank.last?'revealed':'ready';last=rank.last?{...rank.last,ranked:true}:null;go('arena');
-}
-function leaveRank(){
-  if(locked) return;
-  ranked=false;stage='ready';last=null;go('arena');
-}
-function loadSave(raw,allowOffline=false) {
-  const next=restore(raw);
-  if(allowOffline) advance(next,Date.now()); else next.lastAt=Date.now();
+function loadSave(next) {
+  next.lastAt=Date.now();
   s=next;last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;persist();renderView();
 }
 function exportSave(){
+  updateFromStorage();
   advance(s,Date.now(),!document.hidden);persist();
   const url=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));
   const link=document.createElement('a');
-  link.href=url;link.download='rpsls-spielstand.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-}
-async function pullSave(){
-  const data=await api('/api/save');
-  if(!data.save) throw new Error('Für dieses Profil liegt noch kein Online-Spielstand vor.');
-  confirm('Online-Spielstand übernehmen?','Der Online-Spielstand ersetzt den lokalen Fortschritt.','Spielstand laden',()=>{
-    online.rev=data.rev;saveOnline();cloudConflict=false;loadSave(data.save,true);announce('Online-Spielstand geladen.');
-  });
+  link.href=url;
+  link.download='rpsls-spielstand-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function action(name,control) {
   if(name==='move') return move(Number(control.dataset.move));
@@ -428,29 +333,13 @@ async function action(name,control) {
     if(locked) return;
     const i=Number(control.dataset.id);
     if(!unlocked(s,i)) return;
-    s.rival=i;pending=chooseRival(i,s.history);persist();leaveRank();return;
+    s.rival=i;pending=chooseRival(i,s.history);last=null;stage='ready';persist();go('arena');return;
   }
-  if(name==='rank-start') return rankStart();
-  if(name==='rank-resume') return enterRank();
-  if(name==='rank-leave') return leaveRank();
-  if(name==='rank-refresh') return loadRankings();
   if(name==='export') return exportSave();
   if(name==='import') return $('#import-file').click();
   if(name==='reset'){
-    return confirm('Lokalen Spielstand zurücksetzen?','Coins, Upgrades und persönliche Rekorde in diesem Browser werden gelöscht. Die automatische Online-Sicherung wird ausgeschaltet.','Spielstand löschen',()=>{
-      online.auto=false;saveOnline();loadSave(fresh());leaveRank();go('arena');announce('Neuer Spielstand erstellt.');
-    },true);
-  }
-  if(name==='cloud-enable'){
-    control.disabled=true;
-    try{await identity();online.auto=true;saveOnline();await cloudPush(true);renderView();}finally{control.disabled=false;}
-    return;
-  }
-  if(name==='cloud-push') return cloudPush(true);
-  if(name==='cloud-pull') return pullSave();
-  if(name==='cloud-delete'){
-    return confirm('Online-Profil löschen?','Online-Sicherung, Wertungsduell und Ranglisteneintrag werden gelöscht.','Online-Profil löschen',async()=>{
-      await api('/api/profile','DELETE');online={token:null,rev:0,auto:false};saveOnline();rank=null;ranking=[];ranked=false;cloudConflict=false;renderView();announce('Online-Profil gelöscht.');
+    return confirm('Lokalen Spielstand zurücksetzen?','Coins, Upgrades und persönliche Rekorde in diesem Browser werden gelöscht.','Spielstand löschen',()=>{
+      loadSave(fresh());go('arena');announce('Neuer Spielstand erstellt.');
     },true);
   }
 }
@@ -470,7 +359,6 @@ $('#sound').addEventListener('click',()=>{
 document.addEventListener('change',e=>{
   const option=e.target.dataset.option;
   if(!option) return;
-  if(option==='cloud'){online.auto=e.target.checked;saveOnline();if(online.auto) cloudPush(true);return;}
   if(option==='theme'||option==='fx') s.settings[option]=Number(e.target.value);
   else s.settings[option]=e.target.checked;
   persist();header();
@@ -488,7 +376,6 @@ $('#import-file').addEventListener('change',async e=>{
 window.addEventListener('hashchange',route);
 window.addEventListener('storage',e=>{
   if(e.key===KEY && !locked){updateFromStorage();renderView();}
-  if(e.key===ONLINE && !syncing) online={token:null,rev:0,auto:false,...storedObject(ONLINE)};
 });
 motionPreference.addEventListener('change',header);
 document.addEventListener('visibilitychange',()=>{
@@ -511,8 +398,6 @@ setInterval(()=>{
   if(result.achievements.length){announce(result.achievements.join(' · ')); if(page==='erfolge') renderView();}
   if(Date.now()-lastPersist>=5000) persist();
 },1000);
-setInterval(()=>{if(!document.hidden&&dirty) cloudPush();},30000);
 persist();
 route();
 if(startBonus) announce('Offline-Guthaben · +'+num(startBonus)+' Coins');
-if(online.token && online.auto) cloudPush();
