@@ -1,0 +1,20 @@
+import {createServer} from 'node:http';
+import {Readable} from 'node:stream';
+import {makeDB} from './local-db.mjs';
+import worker from '../dist/server/index.js';
+const DB=makeDB();
+const server=createServer(async (req,res)=>{
+  const headers=new Headers(req.headers);
+  const url='http://'+headers.get('host')+req.url;
+  if(headers.get('origin')) headers.set('origin',new URL(url).origin);
+  const init={method:req.method,headers};
+  if(!['GET','HEAD'].includes(req.method)) Object.assign(init,{body:Readable.toWeb(req),duplex:'half'});
+  const response=await worker.fetch(new Request(url,init),{DB});
+  res.writeHead(response.status,Object.fromEntries(response.headers));
+  res.end(Buffer.from(await response.arrayBuffer()));
+});
+const portArg=process.argv.indexOf('--port');
+const hostArg=process.argv.indexOf('--host');
+const port=Number(portArg>=0?process.argv[portArg+1]:process.env.PORT)||5173;
+const host=hostArg>=0?process.argv[hostArg+1]:'127.0.0.1';
+server.listen(port,host,()=>console.log('Arena Preview auf Port '+port));
