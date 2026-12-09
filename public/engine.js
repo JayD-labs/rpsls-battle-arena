@@ -177,13 +177,13 @@ export function buy(s,id) {
 export function advance(s,now,active=false,rng=Math.random) {
   const elapsed=Math.max(0,Math.min(OFFLINE_LIMIT,(now-s.lastAt)/1000));
   s.lastAt=now;
-  const online=active && elapsed<=20;
+  const foreground=active && elapsed<=20;
   const buffer=s.reactorBuffer+elapsed*production(s)/60;
   const passive=Math.floor(buffer);
   s.reactorBuffer=buffer-passive;
   s.passiveEarned+=passive; credit(s,passive);
   let trained=0;
-  if(online){
+  if(foreground){
     s.playtime+=elapsed;
     if(s.up.training){
       const seconds=trainingSeconds(s);
