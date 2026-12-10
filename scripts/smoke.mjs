@@ -104,5 +104,24 @@ try{
   await page.waitForTimeout(1200);
   assert.ok(await page.evaluate(()=>window.__statNode===document.querySelector('[data-live-metric]')),'live metrics must not replace DOM nodes');
   await page.goto(url+'#arena');
+  const bulkContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const bulkPage=await bulkContext.newPage();
+  const bulkSave=fresh();bulkSave.coins=2282;bulkSave.up.coin=3;bulkSave.settings.tutorial=true;
+  await bulkPage.addInitScript(s=>{if(!localStorage.getItem('rpsls-arena-v1'))localStorage.setItem('rpsls-arena-v1',JSON.stringify(s));},bulkSave);
+  await bulkPage.goto(url+'#upgrades');
+  await bulkPage.locator('[data-action="buy-quantity"][data-id="5"]').click();
+  const coin=bulkPage.locator('[data-upgrade="coin"]'),purchase=coin.locator('[data-action="buy"]');
+  assert.match(await purchase.textContent(),/2\.711.*\+5 Stufen/);
+  assert.equal(await purchase.isDisabled(),true);
+  assert.match(await coin.locator('[data-shortfall]').textContent(),/429 Coins/);
+  await bulkPage.locator('[data-action="buy-quantity"][data-id="100"]').click();
+  assert.match(await purchase.textContent(),/1\.604.*\+4 Stufen/);
+  assert.equal(await purchase.isDisabled(),false);
+  await purchase.click();
+  await bulkPage.waitForFunction(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).up.coin===7);
+  await bulkPage.locator('[data-action="buy-quantity"][data-id="5"]').click();
+  assert.match(await purchase.textContent(),/5 Stufen nicht möglich/);
+  assert.equal(await purchase.isDisabled(),true);
+  await bulkContext.close();
   assert.deepEqual(errors,[]);console.log('Browser smoke: mobile + desktop, profile, tournament-only rank, stats, persistence passed');
 }finally{await browser?.close();server.kill();}
