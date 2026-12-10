@@ -35,5 +35,5 @@ export function renderSettings(s,storageOK,storageWarning){
     +button('Kurzanleitung öffnen','tutorial-show',{class:'subtle'})+'</section>'
 
     +'<section class="glass item"><h2>Spielstand</h2><p>'+(storageOK?'Dein Spielstand wird automatisch in diesem Browser gespeichert.':escapeHTML(storageWarning||'Lokales Speichern ist nicht verfügbar.'))+'</p><p>Lade eine JSON-Datei als Sicherung herunter. Du kannst sie auf einem anderen Gerät oder unter einer anderen Adresse wieder importieren.</p><div class="button-row">'
-    +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+button('Lokale Sicherung wiederherstellen','restore-backup',{class:'subtle'})+'</div>'+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
+    +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+button('Lokale Sicherung wiederherstellen','restore-backup',{class:'subtle'})+'</div>'+button('Sicherung vor V1.4 wiederherstellen','restore-migration-backup',{class:'subtle'})+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
 }

@@ -1,4 +1,4 @@
-import {UPGRADES,offlineLimit,production,trainingSeconds,purchaseQuote,upgradeGain,canPrestige,prestigeMultiplier} from '../engine.js';
+import {UPGRADES,offlineLimit,production,trainingSeconds,purchaseQuote,upgradeGain} from '../engine.js';
 import {heading,num,icon,progress,button,attr,art} from '../game/ui.js';
 export function purchasePresentation(s,u,buyQuantity){
   const cosmetic=['cards','fx'].includes(u.id),q=purchaseQuote(s,u.id,cosmetic?1:buyQuantity);
@@ -16,9 +16,8 @@ export function renderShop(s,buyQuantity){
       +button(offer.label,'buy',{class:'accent full',data:attr('data-id',u.id),disabled:offer.disabled})
       +'<small data-shortfall>'+offer.shortfall+'</small></article>';
   };
-  return heading('Upgrades','Setze deine Battle Coins für dauerhaften Fortschritt ein.')
+  return heading('Upgrades','Setze deine Battle Coins für diesen Durchlauf ein. Kosmetik bleibt dauerhaft.')
     +'<section class="glass economy"><div><span>'+icon('coin')+' Reaktorleistung</span><strong>'+num(production(s))+' <small>Coins / Min.</small></strong></div><div><span>'+icon('target')+' Auto-Training</span><strong>'+(s.up.training?trainingSeconds(s)+' Sek.':'Inaktiv')+'</strong></div><div><span>'+icon('clock')+' Offline-Guthaben</span><strong>Bis zu '+offlineLimit(s)/3600+' Std.</strong></div></section>'
     +'<div class="buy-quantity" role="group" aria-label="Kaufmenge">'+[1,5,100].map(n=>button(n===100?'Maximum':'×'+n,'buy-quantity',{class:buyQuantity===n?'accent':'subtle',data:attr('data-id',n)+' '+attr('aria-pressed',String(buyQuantity===n))})).join('')+'</div><p class="support">×5 kauft genau fünf Stufen. Maximum kauft alle bezahlbaren Stufen. Kosmetik bleibt Einzelkauf.</p>'
-    +'<section class="glass item prestige-card"><h2>Prestige '+s.progress.prestige+'</h2><p>Dauerhafter Coin-Bonus: ×'+num(prestigeMultiplier(s))+' · Level 25 und '+num(10000*(s.progress.prestige+1))+' Coins benötigt. XP, Gegner, Ränge, Statistiken und Kosmetik bleiben.</p>'+button('Wirtschaft neu starten','prestige',{class:'accent',disabled:!canPrestige(s)})+'</section>'
     +groups.map(([name,ids])=>'<section class="shop-group"><h2>'+name+'</h2><div class="grid cards shop-grid">'+ids.map(id=>card(UPGRADES.find(u=>u.id===id))).join('')+'</div></section>').join('');
 }

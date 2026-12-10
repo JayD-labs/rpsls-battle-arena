@@ -100,6 +100,7 @@ export function nextTournament(s){
   s.rival=cup.rivals[index+1];s.match={player:0,bot:0,draws:0,mode:'tournament',...(m.cup?{cup:m.cup}:{})};return true;
 }
 export function play(s,player,bot,now=Date.now()) {
+  if(!unlocked(s,s.rival))throw new Error('Gegner ist in diesem Durchlauf noch gesperrt.');
   if(matchFinished(s.match)) throw new Error('Das Match ist beendet. Starte ein neues Match oder wechsle ins freie Spiel.');
   const beforeCoins=s.coins, beforeXP=s.xp;
   const result=outcome(player,bot);

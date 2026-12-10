@@ -14,8 +14,8 @@ export const eligible=(s,level,rivals)=>s.progress.prestige<MAX_PRESTIGE&&presti
 export function resetRun(s,now,level,rivals,upgrades){
   if(!eligible(s,level,rivals))return false;
   const stage=s.progress.prestige+1,data=s.prestigeData;
-  data.history.push({stage,at:now,seconds:s.run.playtime,wins:s.run.wins,level,coins:s.coins});
-  data.firstAt??=now;data.lastAt=now;data.fastestSeconds=data.fastestSeconds===null?s.run.playtime:Math.min(data.fastestSeconds,s.run.playtime);
+  data.history.push({stage,at:now,seconds:s.run.legacyBaseline?null:s.run.playtime,wins:s.run.wins,level,coins:s.coins});
+  data.firstAt??=now;data.lastAt=now;if(!s.run.legacyBaseline)data.fastestSeconds=data.fastestSeconds===null?s.run.playtime:Math.min(data.fastestSeconds,s.run.playtime);
   s.lifetime.highestLevel=Math.max(s.lifetime.highestLevel,level);
   s.progress.peak=Math.max(s.progress.peak,s.progress.points);
   s.progress.prestige=stage;s.progress.points=0;
