@@ -1,0 +1,35 @@
+.save-warning{margin:8px auto;padding:10px 14px;width:min(calc(100% - 20px),1450px);background:#382a1b;border:1px solid #d5a35b;color:#ffe0a6;border-radius:10px;font-size:.86rem}
+.save-warning[hidden]{display:none}
+.hud-lvl .xp-copy{font-size:.64rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duel-progress{display:grid;gap:4px;padding:0 12px 10px}
+.duel-progress .progress-label{margin:0}
+.duel-progress progress{height:5px}
+.shop-group{margin-block:14px}
+.shop-group h2{margin-bottom:8px}
+.shop-grid .item-top{margin-bottom:4px}
+.shop-grid .item h3{margin:4px 0;font-size:1.05rem}
+.shop-grid .item p{margin-block:4px}
+.shop-grid .item .support{font-size:.77rem}
+.shop-grid .item .button{margin-top:8px}
+.shop-grid .item progress{height:5px;margin:6px 0}
+@media(max-width:700px){
+ .top-inner{min-height:54px}
+ .mode-status small{font-size:.72rem}
+ .duel .plinth{width:min(100%,95px)}
+ .duel .battle-message{min-height:72px}
+ .choice-rule{font-size:.66rem}
+ .shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .shop-grid .item{padding:9px;min-width:0}
+ .shop-grid .item-top{gap:4px;flex-wrap:wrap}
+ .shop-grid .badge-glyph{width:32px;height:32px}
+ .shop-grid .tag{font-size:.65rem}
+ .shop-grid .item h3{overflow-wrap:anywhere;font-size:.92rem}
+ .shop-grid .item p{font-size:.79rem;overflow-wrap:anywhere}
+ .shop-grid .button{white-space:normal;overflow-wrap:anywhere;font-size:.76rem}
+ .opponents{grid-template-columns:minmax(0,1fr)}
+ .opponent-show{min-height:100px}
+ .opponent-show img{width:90px;height:auto}
+ .opponent .item{padding:12px}
+ .opponent[data-active=true]{border-color:#75e8cc}
+}
+@media(max-width:360px){.shop-grid{grid-template-columns:minmax(0,1fr)}.choice-rule{font-size:.59rem}}
