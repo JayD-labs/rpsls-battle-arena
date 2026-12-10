@@ -1,5 +1,5 @@
-import {dailyTasks,rankInfo,RANKS,COSMETICS,CUPS,cupFor,cupFinal,WEEKLY_TASKS} from '../progression.js';
-import {FIGURES,RIVALS,ACHIEVEMENTS,THEMES,EFFECTS,rounds,rate,unlocked,levelInfo,matchFinished,tournamentActive} from '../engine.js';
+import {dailyTasks,cupFor,cupFinal} from '../progression.js';
+import {FIGURES,RIVALS,rounds,unlocked,matchFinished,reason} from '../engine.js';
 import {num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass,heading} from '../game/ui.js';
 import {summaryMetrics,metricValue} from './stats.js';
 export function createArenaView({s,last,stage,locked,showTutorial}){
@@ -37,10 +37,10 @@ function choiceGrid(){
     +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked||matchFinished(s.match))+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong><small class="choice-rule"><span>Schlägt</span>'+Object.keys(f.beats).map(j=>'<span class="counter-name">'+FIGURES[j].name+'</span>').join('')+'</small></button>').join('')+'</div>';
 }
 function matchControls(){
-  const m=s.match, mode=m?(m.mode||'casual'):'free', available=unlocked(s,1), cupAvailable=unlocked(s,3);
+  const m=s.match, mode=m?(m.mode||'casual'):'free', available=unlocked(s,1), cupAvailable=unlocked(s,1);
   const modes=[['free','Freies Spiel','match-exit',true],['casual','Best-of-5','match-start',available],['tournament','Championship','cup-start',cupAvailable]];
   const selector='<div class="mode-switch" role="group" aria-label="Spielmodus">'+modes.map(([id,label,action,open])=>button(label,action,{class:'mode-option'+(mode===id?' selected':''),data:attr('aria-pressed',String(mode===id)),disabled:locked||!open||mode===id})).join('')+'</div>';
-  const locks=[!available?'Best-of-5: Level 3 · 5 Siege':'',!cupAvailable?'Championship: Level 10 · 25 Siege':''].filter(Boolean);
+  const locks=[!available?'Best-of-5: Level 3 · 5 Siege':'',!cupAvailable?'Sprint: Level 3 · 5 Siege':!unlocked(s,3)?'Classic: Level 10 · 25 Siege':''].filter(Boolean);
   let status=mode==='free'?'Wähle einen Gegner und spiele einzelne Runden.':mode==='casual'?RIVALS[s.rival].name+' · Drei Siege entscheiden. Remis zählen nicht.':m.bot===3?'Turnier verloren · vorgemerkte RP verfallen':m.player===3&&cupFinal(m,s.rival)?'Championship gewonnen! · +'+cupFor(m).points+' RP':cupFor(m).stage.slice(0,cupFor(m).rivals.indexOf(s.rival)+(m.player===3?1:0)).reduce((sum,n)=>sum+n,0)+' RP vorgemerkt · Auszahlung erst nach Gesamtsieg';
   let actions='';
   if(m&&matchFinished(m)){
@@ -56,7 +56,7 @@ function tutorial(){
 function arena(){
   return heading('Battle Arena','Schere, Stein, Papier, Echse, Spock.', '<button type="button" class="button subtle how" data-action="tutorial-show" aria-label="Kurzanleitung">'+icon('help')+' Kurzanleitung</button>')
     +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="match-controls">'+matchControls()+'</div><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div>'
-    +'</section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+ ' Tagesmissionen · '+dailyTasks(s.progress.daily.day).filter((t,i)=>s.progress.daily.counts[i]>=t.goal).length+'/3</a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
+    +'</section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+ ' Tagesmissionen · <span data-daily-progress>'+dailyTasks(s.progress.daily.day).filter((t,i)=>s.progress.daily.counts[i]>=t.goal).length+'/3</span></a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
 }
 
 return {arena,duel,matchControls,choiceGrid};
