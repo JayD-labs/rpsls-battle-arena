@@ -24,8 +24,8 @@ export function renderStats(s){
     +'<div id="stats-live">'+statsBody(s)+'</div>'+extendedStats(s);
 }
 export function statsBody(s) {
-  return '<div class="grid stat-grid">'+metrics(s).map(([label,value,glyph])=>'<div class="glass stat-tile"><span>'+icon(glyph)+' '+label+'</span><strong>'+metricValue(value)+'</strong></div>').join('')+'</div>'
-    +'<div class="grid two"><section class="glass item"><h2>Siege pro Figur</h2>'+FIGURES.map((f,i)=>'<div class="record-row">'+smallArt(i)+'<span>'+f.name+'</span><strong>'+num(s.figureWins[i])+'</strong></div>').join('')+'<div class="record-row">'+icon('target')+'<span>Automatische Trainingsrunden</span><strong>'+num(s.trainingRounds)+'</strong></div></section>'
+  return '<div class="grid stat-grid">'+metrics(s).map(([label,value,glyph])=>'<div class="glass stat-tile"><span>'+icon(glyph)+' '+label+'</span><strong data-live-metric>'+metricValue(value)+'</strong></div>').join('')+'</div>'
+    +'<div class="grid two"><section class="glass item"><h2>Siege pro Figur</h2>'+FIGURES.map((f,i)=>'<div class="record-row">'+smallArt(i)+'<span>'+f.name+'</span><strong>'+num(s.figureWins[i])+'</strong></div>').join('')+'<div class="record-row">'+icon('target')+'<span>Automatische Trainingsrunden</span><strong data-training-rounds>'+num(s.trainingRounds)+'</strong></div></section>'
     +'<section class="glass item"><h2>Letzte 50 Runden</h2>'+(s.recent.length?s.recent.slice(0,50).map(row=>'<div class="record-row"><span class="result-chip '+resultClass[row.result]+'">'+resultName[row.result]+'</span><span>'+FIGURES[row.player].name+' · '+FIGURES[row.bot].name+'</span><small>'+RIVALS[row.rival].name+'</small></div>').join(''):'<p>Deine Ergebnisse erscheinen nach der ersten Runde.</p>')+'</section></div>';
 }
 function extendedStats(s){
