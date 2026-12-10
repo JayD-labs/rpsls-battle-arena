@@ -58,15 +58,12 @@
 .glass{box-shadow:inset 0 1px 0 #ffffff0b,0 6px 20px #00000018}
 #content{scroll-margin-top:70px}
 @media(max-width:700px){
- .wrap{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
- #nav{padding-bottom:calc(5px + env(safe-area-inset-bottom))}
  footer{font-size:.65rem;gap:3px;margin-top:8px;padding:5px 0}
  .small-score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
  .small-score>div{min-width:0;display:block;padding:6px;border:1px solid #293847;border-radius:7px}
  .small-score dt{font-size:.72rem}.small-score dd{margin:2px 0 0;font-size:.93rem}
  .choice-rule{font-size:.61rem;overflow-wrap:normal}
  .choice-rule .counter-name{display:block;color:#e0e9f4}
- .duel .battle-message{min-height:116px}
  .more-section .grid{gap:5px}
  .more-link{min-height:44px;font-size:.91rem;padding:10px}
 }
@@ -75,3 +72,22 @@
 
 .fx[data-preview="1"]{box-shadow:inset 0 0 18px #9aebff66}.fx[data-preview="2"]{box-shadow:inset 0 0 24px #ffae6366}.fx[data-preview="3"]{box-shadow:inset 0 0 22px #75e8cc99,0 0 12px #c095ff55}
 .hud strong,.stat-tile strong,.small-score dd,.tag{font-variant-numeric:tabular-nums}
+
+/* Stable controls: the full payout is available below the five choices. */
+.fighter strong{display:block;width:100%;height:2.6em;line-height:1.3;overflow:hidden;overflow-wrap:anywhere;text-align:center}
+.battle-message{display:grid;grid-template-rows:1.5em 2.7em 2.5em;gap:3px;min-height:0;padding:8px 10px 10px;font-size:1rem}
+.battle-message strong{line-height:1.3}
+.battle-message p{margin:0;line-height:1.3;align-self:start}
+.battle-message .payout{margin:0;line-height:1.35;align-self:start}
+.reward-breakdown{margin-top:8px;padding:8px 12px}
+.reward-breakdown summary{cursor:pointer;min-height:44px;display:list-item;padding-block:10px}
+.reward-breakdown dl{margin:0}
+.reward-breakdown dl>div{display:flex;justify-content:space-between;gap:8px;padding:4px 0}
+.reward-breakdown dd{margin:0;font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+ .duel .battle-message{min-height:0;font-size:.88rem}
+ .battle-message p{font-size:.79rem}
+ .wrap{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px));scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+ .toast{max-height:30vh;overflow:hidden}
+}
