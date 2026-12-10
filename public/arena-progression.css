@@ -1,5 +1,4 @@
 /* v1.1: compact navigation, readable figure rules and transparent rewards */
-nav .nav-more{display:none}
 .more-link{display:flex;align-items:center;gap:12px;min-height:56px;font-weight:700}
 .choice-rule{display:block;color:#d0dbe8;font-size:.72rem;line-height:1.2;text-align:center;max-width:100%;overflow-wrap:normal;padding:3px 2px}
 .reward-details{margin-top:4px;line-height:1.45;color:#c1cedf}
@@ -11,13 +10,10 @@ nav .nav-more{display:none}
 .match-controls .button-row{margin:0}
 @media(max-width:700px){
   nav{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}
-  nav .nav-secondary{display:none}
-  nav .nav-more{display:flex}
   .choice-rule{font-size:.64rem;line-height:1.15;padding-inline:1px}
   .choice{min-height:100px}
   .choice-title{margin-top:3px}
   .arena-board{display:flex;flex-direction:column;gap:7px}
-  #choices{order:-1}
 }
 @media(max-width:380px){
   .choice-rule{font-size:.6rem}
