@@ -76,7 +76,7 @@ export function exitMatch(s,now=Date.now()) {
 }
 export function startMatch(s,mode='casual',rival=1,now=Date.now()) {
   if(!['casual','tournament'].includes(mode))return false;
-  if(mode==='casual')rival=1;
+  if(mode==='casual'&&!unlocked(s,1))return false;
   if(mode==='tournament'){if(!unlocked(s,3))return false;rival=0;}
   if(!Number.isInteger(rival)||rival<0||rival>=RIVALS.length||!unlocked(s,rival))return false;
   exitMatch(s,now);s.rival=rival;
@@ -129,15 +129,25 @@ export function play(s,player,bot,now=Date.now()) {
   const rewards={round:roundCoins,rival:rivalCoins,missions:missionCoins,tournament:tournamentCoins,level:levelCoins,achievements:s.coins-beforeAchievements,total:s.coins-beforeCoins};
   return {result,coins,xp,xpTotal:s.xp-beforeXP,rewards,levels,defeated,achievements,completedTasks,rankDelta,tournamentBonus,newRivals:RIVALS.filter((_,i)=>!unlockedBefore[i]&&unlocked(s,i))};
 }
-export function buy(s,id) {
+export function purchasePlan(s,id,quantity=1){
+  const u=UPGRADES.find(u=>u.id===id);
+  if(!u||!Number.isInteger(quantity)||quantity<1||(u.requires&&!s.up[u.requires]))return {count:0,total:0};
+  let count=0,total=0;
+  for(let n=s.up[id];n<u.max&&count<quantity;n++){
+    const price=cost(u,n);if(total+price>s.coins)break;
+    total+=price;count++;
+  }
+  return {count,total};
+}
+export function buy(s,id,quantity=1) {
   const u=UPGRADES.find(u=>u.id===id);
   if(!u) return false;
-  const n=s.up[id];
-  if(n>=u.max || s.coins<cost(u,n) || (u.requires && !s.up[u.requires])) return false;
-  s.coins-=cost(u,n); s.up[id]++;
+  const plan=purchasePlan(s,id,quantity);
+  if(!plan.count)return false;
+  s.coins-=plan.total; s.up[id]+=plan.count;
   if(id==='cards') s.settings.theme=s.up.cards;
   if(id==='fx') s.settings.fx=s.up.fx;
-  return {achievements:milestones(s)};
+  return {achievements:milestones(s),count:plan.count,total:plan.total};
 }
 export function advance(s,now,active=false,rng=Math.random) {
   syncDaily(s.progress,now);
@@ -187,7 +197,7 @@ export function restore(raw,now=Date.now()) {
   s.rival=integer(raw.rival,3);
   if(!unlocked(s,s.rival)) s.rival=0;
   const m=raw.match;
-  if(m && unlocked(s,s.rival) && ((m.mode==='tournament'&&unlocked(s,3))||(!m.mode&&s.rival===1)) && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
+  if(m && unlocked(s,s.rival) && ((m.mode==='tournament'&&unlocked(s,3))||(!m.mode&&unlocked(s,1))) && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
     m.player>=0 && m.player<=3 && m.bot>=0 && m.bot<=3 && !(m.player===3 && m.bot===3)){
     s.match={player:m.player,bot:m.bot,draws:integer(m.draws),...(m.mode==='tournament'?{mode:m.mode}:{})};
   }
