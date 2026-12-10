@@ -39,3 +39,14 @@ Unter **Einstellungen → Spielstand herunterladen** speicherst du Fortschritt, 
 - Spielername, kosmetische Avatare, Titel und Rahmen; Freischaltung über Siege, Missionen, Rang oder Turnier.
 - Gegner- und Figurenstatistiken ab v1.2, Matchhistorie der letzten 40. Alte Gesamtstatistiken bleiben unverändert.
 - Lokaler Speicher und JSON bleiben kompatibel (Schema-Version 1 mit optionalem progress-Feld). Ein alter Spielstand beginnt die neuen Statistiken bei null. Alle Daten und die Uhr sind lokal, daher kein Manipulationsschutz oder kompetitives Online-Ranking.
+
+
+## v1.2.1 – Mobile Arena Refinement
+
+- Kompakter HUD mit Coins, Level und Rang; fixe Mobile-Navigation (Arena, Upgrades, Gegner, Mehr) mit Safe-Area-Abständen.
+- Duell vor Figurenauswahl; drei Spielmodi direkt in der Arena, mit Freischaltungsbedingungen und bestehender Abbruchbestätigung.
+- Tagesmissionen und Profil als Quick Actions; Gegnerfortschritt und Live-Scoreboard einklappbar (Desktop initial offen).
+- Kompaktere Karten, klarere Konterhinweise und größere Touch-Ziele; bestehende Grafiken, Themes und Effekte bleiben erhalten.
+- Keine Änderung an Engine, Progression, Belohnungen, Speicher-Key oder JSON-Schema. Weiterhin statisch ohne Backend.
+- Qualitätssicherung: `npm test`, `npm run build` und `node scripts/smoke.mjs` (Playwright/Chromium wie in Arena CI). Der Browser-Smoke prüft 320–1280 px, Spielmodi, Turnierfortschritt/Abbruch, Profil, Export/Import und Navigation.
+- Merge nach erfolgreicher CI und ausdrücklicher Freigabe.
