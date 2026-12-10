@@ -6,6 +6,10 @@ import {renderShop} from './views/shop.js';
 import {renderRivals} from './views/rivals.js';
 import {playSound,unlockSound} from './game/sound.js';
 import {KEY,readSave,writeSave,readBackup} from './game/storage.js';
+import {acquireSessionLock} from './game/session-lock.js';
+const sessionMode=await acquireSessionLock(navigator.locks);
+const readOnlyTab=sessionMode==='read-only';
+const tabWarning='Das Spiel ist in einem anderen Tab geöffnet. Dieser Tab ist schreibgeschützt. Schließe den anderen Tab und lade diese Seite neu.';
 const pages={
   arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],statistik:['Statistiken','chart'],
   bestenliste:['Rekorde','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],challenges:['Missionen','target'],profil:['Profil','target'],mehr:['Mehr','stack']
@@ -16,7 +20,7 @@ let s=initial.state, stored=initial.raw, storageBlocked=initial.blocked, storage
 let page='', locked=false, buyQuantity=1;
 let last=null, stage='ready', pending=chooseRival(s.rival,s.history), showTutorial=!s.settings.tutorial;
 let toastTimer, lastPersist=0, focusOnRoute=false;
-const startBonus=advance(s,Date.now()).passive;
+const startBonus=readOnlyTab?0:advance(s,Date.now()).passive;
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const motion=()=>s.settings.motion&&!motionPreference.matches;
 function announce(message) {
@@ -35,7 +39,7 @@ function saveWarning(message,block=false){
 }
 function persist(replace=false) {
   lastPersist=Date.now();
-  if(storageBlocked&&!replace)return false;
+  if(readOnlyTab||storageBlocked&&!replace)return false;
   try{
     const result=writeSave(localStorage,s,stored,{replace});
     if(!result.ok){
@@ -48,7 +52,7 @@ function persist(replace=false) {
   }catch{saveWarning('Lokales Speichern fehlgeschlagen. Bitte exportiere deinen Spielstand.');return false;}
 }
 function updateFromStorage(){
-  if(storageBlocked||locked)return;
+  if(readOnlyTab||storageBlocked||locked)return;
   try{
     const raw=localStorage.getItem(KEY)??'';
     if(stored!==raw){
@@ -295,6 +299,7 @@ function updateArenaScore(){
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function move(i) {
+  if(readOnlyTab){announce(tabWarning);return;}
   if(locked||page!=='arena') return;
   updateFromStorage();
   if(matchFinished(s.match)){refreshArena();return;}
@@ -352,8 +357,7 @@ function loadSave(next) {
   s=next;last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;try{stored=localStorage.getItem(KEY)??'';}catch{}const ok=persist(true);renderView();return ok;
 }
 function exportSave(){
-  updateFromStorage();
-  advance(s,Date.now(),!document.hidden);persist();
+  if(!readOnlyTab){updateFromStorage();advance(s,Date.now(),!document.hidden);persist();}
   const url=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));
   const link=document.createElement('a');
   link.href=url;
@@ -364,6 +368,7 @@ function exportSave(){
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function action(name,control) {
+  if(readOnlyTab&&!['export','tutorial-show'].includes(name)){announce(tabWarning);return;}
   if(name==='move') return move(Number(control.dataset.move));
   if(locked) return;
   if(['match-start','match-exit','match-replay','cup-start','tournament-next','select-rival'].includes(name)){
@@ -427,6 +432,7 @@ document.addEventListener('keydown',e=>{
   if(page==='arena'&&/^[1-5]$/.test(e.key)){e.preventDefault();move(Number(e.key)-1);}
 });
 $('#sound').addEventListener('click',()=>{
+  if(readOnlyTab){announce(tabWarning);return;}
   s.settings.sound=!s.settings.sound;persist();header();
   if(s.settings.sound) playSound(0,s.settings.sound);
   if(page==='einstellungen') $('[data-option="sound"]').checked=s.settings.sound;
@@ -434,6 +440,7 @@ $('#sound').addEventListener('click',()=>{
 document.addEventListener('change',e=>{
   const option=e.target.dataset.option;
   if(!option) return;
+  if(readOnlyTab){announce(tabWarning);renderView();return;}
   if(option==='theme'||option==='fx') s.settings[option]=Number(e.target.value);
   else s.settings[option]=e.target.checked;
   persist();header();
@@ -450,10 +457,13 @@ $('#import-file').addEventListener('change',async e=>{
 });
 window.addEventListener('hashchange',route);
 window.addEventListener('storage',e=>{
-  if(e.key===KEY && !locked){updateFromStorage();renderView();}
+  if(e.key!==KEY||locked)return;
+  if(readOnlyTab){try{const next=readSave(localStorage);s=next.state;stored=next.raw;last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;renderView();}catch{}return;}
+  updateFromStorage();renderView();
 });
 motionPreference.addEventListener('change',header);
 document.addEventListener('visibilitychange',()=>{
+  if(readOnlyTab)return;
   if(document.hidden){advance(s,Date.now(),true);persist();}
   else{
     updateFromStorage();
@@ -463,7 +473,7 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 setInterval(()=>{
-  if(document.hidden) return;
+  if(document.hidden||readOnlyTab) return;
   updateFromStorage();
   const day=s.progress.daily.day;
   const result=advance(s,Date.now(),true);
@@ -484,5 +494,5 @@ setInterval(()=>{
 },1000);
 persist();
 route();
-if(storageWarning)saveWarning(storageWarning,storageBlocked);
+if(readOnlyTab)saveWarning(tabWarning,true);else if(storageWarning)saveWarning(storageWarning,storageBlocked);
 if(startBonus&&!storageWarning) announce('Offline-Guthaben · +'+num(startBonus)+' Coins');
