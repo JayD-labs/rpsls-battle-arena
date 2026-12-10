@@ -6,6 +6,7 @@ import {freshRun,freshPrestige,restoreStatistics,recordRunRound} from './game/st
 import {SAVE_VERSION,supportedSave} from './game/migrations.js';
 import {xpMultiplier} from './game/prestige-config.js';
 import {eligible,resetRun} from './game/prestige.js';
+import {prestigeAchievements,hasPrestigeReward} from './game/prestige-rewards.js';
 export {FIGURES,RIVALS,outcome,reason} from './game/rules.js';
 export {UPGRADES,THEMES,EFFECTS,OFFLINE_LIMIT,offlineLimit,prestigeMultiplier,upgradeGain} from './game/economy.js';
 export {chooseRival} from './game/rival-ai.js';
@@ -17,7 +18,8 @@ export const ACHIEVEMENTS = [
   ['st3','Dreierpack','3 Siege in Folge',25,s=>s.bestStreak>=3,'flame'],
   ['st5','Unaufhaltsam','5 Siege in Folge',65,s=>s.bestStreak>=5,'flame'],
   ['st8','Feuerlinie','8 Siege in Folge',170,s=>s.bestStreak>=8,'flame'],
-  ...RIVALS.map((r,i)=>['r'+i,r.name+' bezwungen',r.goal+' Siege gegen '+r.name,35+i*30,s=>s.rivalWins[i]>=r.goal,'shield']),
+  ...RIVALS.map((r,i)=>['r'+i,r.name+' bezwungen',r.goal+' Siege gegen '+r.name,35+i*30,s=>i<8?s.rivalWins[i]>=r.goal:s.run.rivalWins[i]>=r.goal,'shield']),
+  ...prestigeAchievements.map(a=>[...a.slice(0,5),'trophy']),
   ['fig','Fünfkampf','Mit jeder Figur einmal gewinnen',60,s=>s.figureWins.every(Boolean),'spark'],
   ['up1','Aufgerüstet','Erstes Upgrade kaufen',18,s=>upgradeCount(s)>=1,'bolt'],
   ['up10','Werkstatt','10 Upgrade-Stufen kaufen',95,s=>upgradeCount(s)>=10,'reactor'],
@@ -29,7 +31,7 @@ export const ACHIEVEMENTS = [
   ['training','Trainingslager','25 automatische Trainingsrunden',75,s=>s.trainingRounds>=25,'target'],
   ['collection','Sammlerstück','Alle Karten-Designs freischalten',90,s=>s.up.cards===3,'stack'],
   ['weekly10','Wochenheld','10 Wochenmissionen',500,s=>s.progress.weeklyCompleted>=10,'target'],
-  ['prestige1','Neuanfang','1 Prestige',200,s=>s.progress.prestige>=1,'bolt'],
+  ['prestige1','Neuanfang','1 Prestige',0,s=>s.progress.prestige>=1,'bolt'],
   win('w5000','Unsterblich',5000,3500),
   ['idle','Selbstläufer','500 Coins durch den Reaktor einsammeln',80,s=>s.passiveEarned>=500,'reactor']
 ];
@@ -38,7 +40,7 @@ export function fresh(now=Date.now()) {
   return {version:SAVE_VERSION,run:freshRun(RIVALS.length),lifetime:{highestLevel:1},prestigeData:freshPrestige(),coins:0,earned:0,xp:0,wins:0,losses:0,draws:0,streak:0,bestStreak:0,
     playtime:0,lastAt:now,reactorBuffer:0,trainingClock:0,trainingRounds:0,passiveEarned:0,rival:0,
     progress:freshProgress(now),match:null,rivalWins:RIVALS.map(()=>0),figureWins:[0,0,0,0,0], history:[], recent:[], achievements:[],
-    up:Object.fromEntries(UPGRADES.map(u=>[u.id,0])),settings:{sound:false,motion:true,tutorial:false,theme:0,fx:0}};
+    up:Object.fromEntries(UPGRADES.map(u=>[u.id,0])),settings:{sound:false,motion:true,tutorial:false,theme:0,fx:0,prestigeTheme:null,prestigeFx:null}};
 }
 export const rounds=s=>s.wins+s.losses+s.draws;
 export const rate=s=>rounds(s) ? Math.round(s.wins/rounds(s)*1000)/10 : 0;
@@ -87,7 +89,7 @@ export function exitMatch(s,now=Date.now()) {
 export function startMatch(s,mode='casual',rival=1,now=Date.now(),cupId='classic') {
   if(!['casual','tournament'].includes(mode))return false;
   if(mode==='casual'&&!unlocked(s,1))return false;
-  if(mode==='tournament'){const cup=Object.hasOwn(CUPS,cupId)?CUPS[cupId]:null;if(!cup||!unlocked(s,cup.unlock))return false;rival=cup.rivals[0];}
+  if(mode==='tournament'){const cup=Object.hasOwn(CUPS,cupId)?CUPS[cupId]:null;if(!cup||!cup.rivals.every(i=>unlocked(s,i)))return false;rival=cup.rivals[0];}
   if(!Number.isInteger(rival)||rival<0||rival>=RIVALS.length||!unlocked(s,rival))return false;
   exitMatch(s,now);s.rival=rival;
   s.match={player:0,bot:0,draws:0,...(mode==='casual'?{}:{mode,...(cupId==='classic'?{}:{cup:cupId})})};return true;
@@ -172,8 +174,8 @@ export function buy(s,id,quantity=1) {
   const plan=purchasePlan(s,id,quantity);
   if(!plan.count)return false;
   s.coins-=plan.total; s.up[id]+=plan.count;
-  if(id==='cards') s.settings.theme=s.up.cards;
-  if(id==='fx') s.settings.fx=s.up.fx;
+  if(id==='cards'){s.settings.theme=s.up.cards;s.settings.prestigeTheme=null;}
+  if(id==='fx'){s.settings.fx=s.up.fx;s.settings.prestigeFx=null;}
   return {achievements:milestones(s),count:plan.count,total:plan.total};
 }
 export function advance(s,now,active=false,rng=Math.random) {
@@ -230,15 +232,17 @@ export function restore(raw,now=Date.now()) {
   s.rival=Number.isInteger(raw.rival)&&raw.rival>=0&&raw.rival<RIVALS.length?raw.rival:0;
   if(!unlocked(s,s.rival)) s.rival=0;
   const m=raw.match;
-  if(m && unlocked(s,s.rival) && ((m.mode==='tournament'&&(!m.cup||Object.hasOwn(CUPS,m.cup))&&unlocked(s,cupFor(m).unlock)&&cupFor(m).rivals.includes(s.rival))||(!m.mode&&unlocked(s,1))) && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
+  if(m && unlocked(s,s.rival) && ((m.mode==='tournament'&&(!m.cup||Object.hasOwn(CUPS,m.cup))&&cupFor(m).rivals.every(i=>unlocked(s,i))&&cupFor(m).rivals.includes(s.rival))||(!m.mode&&unlocked(s,1))) && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
     m.player>=0 && m.player<=3 && m.bot>=0 && m.bot<=3 && !(m.player===3 && m.bot===3)){
     s.match={player:m.player,bot:m.bot,draws:integer(m.draws),...(m.mode==='tournament'?{mode:m.mode,...(m.cup?{cup:m.cup}:{})}:{})};
   }
-  s.settings={sound:raw.settings.sound===true,motion:raw.settings.motion!==false,tutorial:raw.settings.tutorial===true,theme:integer(raw.settings.theme,s.up.cards),fx:integer(raw.settings.fx,s.up.fx)};
+  s.settings={sound:raw.settings.sound===true,motion:raw.settings.motion!==false,tutorial:raw.settings.tutorial===true,theme:integer(raw.settings.theme,s.up.cards),fx:integer(raw.settings.fx,s.up.fx),prestigeTheme:hasPrestigeReward(s,raw.settings.prestigeTheme)?raw.settings.prestigeTheme:null,prestigeFx:hasPrestigeReward(s,raw.settings.prestigeFx)?raw.settings.prestigeFx:null};
   return s;
 }
 
 export const canPrestige=s=>eligible(s,levelInfo(s.xp).level,RIVALS);
 export function prestige(s,now=Date.now()){
-  return resetRun(s,now,levelInfo(s.xp).level,RIVALS,UPGRADES);
+  if(!resetRun(s,now,levelInfo(s.xp).level,RIVALS,UPGRADES))return false;
+  for(const [id,,,,check] of ACHIEVEMENTS)if((id==='prestige1'||id.startsWith('prestige-stage-'))&&check(s)&&!s.achievements.includes(id))s.achievements.push(id);
+  return true;
 }

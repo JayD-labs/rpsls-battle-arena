@@ -4,7 +4,7 @@ import {num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultC
 import {summaryMetrics,metricValue} from './stats.js';
 export function createArenaView({s,last,stage,locked,showTutorial}){
 function sideRival() {
-  const i=s.rival, r=RIVALS[i], wins=s.rivalWins[i];
+  const i=s.rival, r=RIVALS[i], wins=s.run.rivalWins[i];
   return '<details class="glass rival-side arena-detail" id="rival-side"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary><i class="live-dot"></i> Aktiver Gegner · '+r.name+'</summary>'
     +'<div class="rival-profile" style="--rival:'+r.color+'">'+art('rival-'+i)+'<div><strong>'+r.name+'</strong><small>'+r.tier+'</small></div></div>'
     +'<p class="quote">„'+r.line+'“</p><div class="side-divider"></div>'
@@ -25,11 +25,11 @@ function duel() {
   const payout=visible?'<div class="payout">'+icon('coin')+' +'+num(rewards.total)+' Coins &nbsp; '+icon('bolt')+' +'+num(last.xpTotal)+' XP</div>':'<div class="payout payout-placeholder" aria-hidden="true">&nbsp;</div>';
   const match=s.match;
   const matchScore=match?'<div class="match-score"><span>Du '+match.player+' : '+match.bot+' '+r.name+'</span><span>'+(matchFinished(match)?(match.player===3?'Match gewonnen!':'Match verloren'):'Zuerst 3 Siege · Remis: '+num(match.draws))+'</span></div>':'';
-  return '<div class="duel '+stage+' '+effect+'" data-fx="'+s.settings.fx+'" data-theme="'+s.settings.theme+'" style="--op:'+r.color+'">'
+  return '<div class="duel '+stage+' '+effect+'" data-fx="'+(s.settings.prestigeFx??s.settings.fx)+'" data-theme="'+(s.settings.prestigeTheme??s.settings.theme)+'" style="--op:'+r.color+'">'
     +'<div class="duel-top"><span><i class="live-dot"></i> '+(match?match.mode==='tournament'?'TURNIER · '+(cupFor(match).rivals.indexOf(i)+1)+'/'+cupFor(match).rivals.length:'BEST-OF-5':'FREIES SPIEL')+'</span><span>'+(match?r.name:'RUNDE '+num(rounds(s)+(last&&stage!=='ready'?0:1)))+'</span></div>'+matchScore
     +'<div class="fighters"><div class="fighter player"><div class="fighter-label">DU</div><div class="plinth" style="--fighter:'+(player?.color??'#79f0c6')+'">'+art(player?.id??s.progress.profile.avatar)+'</div><strong>'+(player?.name??escapeHTML(s.progress.profile.name))+'</strong></div>'
     +'<div class="versus" aria-hidden="true"><span>VS</span></div><div class="fighter enemy"><div class="fighter-label">'+r.name+'</div><div class="plinth" style="--fighter:'+(bot?.color??r.color)+'">'+art(bot?.id??('rival-'+i))+'</div><strong>'+(bot?.name??r.tier)+'</strong></div></div>'
-    +'<div class="battle-message" role="status" aria-live="polite"><strong>'+stateLabel+'</strong><p>'+commentary+'</p>'+payout+'</div><div class="duel-progress"><div class="progress-label"><span>'+r.name+' · '+Math.min(s.rivalWins[i],r.goal)+' / '+r.goal+' Siege</span><strong>Serie: '+num(s.streak)+'</strong></div>'+progress(s.rivalWins[i],r.goal,'Gegnerfortschritt')+'</div></div>';
+    +'<div class="battle-message" role="status" aria-live="polite"><strong>'+stateLabel+'</strong><p>'+commentary+'</p>'+payout+'</div><div class="duel-progress"><div class="progress-label"><span>'+r.name+' · '+Math.min(s.run.rivalWins[i],r.goal)+' / '+r.goal+' Siege</span><strong>Serie: '+num(s.streak)+'</strong></div>'+progress(s.run.rivalWins[i],r.goal,'Gegnerfortschritt')+'</div></div>';
 }
 function rewardBreakdown(){
   if(!last||stage!=='revealed')return '';
@@ -38,7 +38,7 @@ function rewardBreakdown(){
 }
 function choiceGrid(){
   return '<div class="choice-title"><h2>Wähle deine Figur</h2><span class="keyboard-hint">Tasten <kbd>1</kbd>–<kbd>5</kbd></span></div>'
-    +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked||matchFinished(s.match))+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong><small class="choice-rule"><span>Schlägt</span>'+Object.keys(f.beats).map(j=>'<span class="counter-name">'+FIGURES[j].name+'</span>').join('')+'</small></button>').join('')+'</div>';
+    +'<div class="choices" data-theme="'+(s.settings.prestigeTheme??s.settings.theme)+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked||matchFinished(s.match))+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong><small class="choice-rule"><span>Schlägt</span>'+Object.keys(f.beats).map(j=>'<span class="counter-name">'+FIGURES[j].name+'</span>').join('')+'</small></button>').join('')+'</div>';
 }
 function matchControls(){
   const m=s.match, mode=m?(m.mode||'casual'):'free', available=unlocked(s,1), cupAvailable=unlocked(s,1);

@@ -1,6 +1,7 @@
 // Local progression, no backend.
 import {RIVALS} from './game/rules.js';
 import {MAX_PRESTIGE} from './game/prestige-config.js';
+import {PRESTIGE_REWARDS,hasPrestigeReward} from './game/prestige-rewards.js';
 const MAX=1e10;
 const int=(x,max=MAX)=>Number.isFinite(x)?Math.max(0,Math.min(max,Math.floor(x))):0;
 export const RANKS=[['Bronze',0,'#cd9468'],['Silber',100,'#c0cbd9'],['Gold',250,'#f5ca62'],['Platin',500,'#81d7cb'],['Diamant',900,'#8bbdff'],['Legende',1500,'#ce9afc']];
@@ -11,7 +12,10 @@ export const CUP_LOSS_RP=15;
 export const CUPS={
   classic:{name:'Classic',rivals:[0,1,2,3],stage:[25,30,35,40],bonus:70,points:200,loss:15,coins:500,xp:250,unlock:3},
   sprint:{name:'Sprint',rivals:[0,1],stage:[15,20],bonus:15,points:50,loss:0,coins:150,xp:100,unlock:1},
-  elite:{name:'Elite',rivals:[4,5,6,7],stage:[55,65,75,85],bonus:120,points:400,loss:10,coins:1800,xp:900,unlock:7}
+  elite:{name:'Elite',rivals:[4,5,6,7],stage:[55,65,75,85],bonus:120,points:400,loss:10,coins:1800,xp:900,unlock:7},
+  phantom:{name:'Shadow Circuit',rivals:[1,3,8],stage:[35,45,60],bonus:60,points:200,loss:15,coins:900,xp:450,unlock:8},
+  nexus:{name:'Nexus Trials',rivals:[3,8,9,10],stage:[40,50,65,75],bonus:70,points:300,loss:15,coins:1600,xp:800,unlock:10},
+  infinity:{name:'Infinity Gauntlet',rivals:[8,9,10,11,12],stage:[55,65,75,85,100],bonus:120,points:500,loss:15,coins:2800,xp:1400,unlock:12}
 };
 export const cupFor=m=>CUPS[m?.cup]??CUPS.classic;
 export const cupFinal=(m,rival)=>cupFor(m).rivals.at(-1)===rival;
@@ -71,6 +75,9 @@ export const COSMETICS={
   title:[['rookie','Herausforderer',()=>true,'Standard'],['veteran','Arena-Veteran',s=>s.wins>=100,'100 Siege'],['daily','Missionsjäger',s=>s.progress.dailyCompleted>=15,'15 Missionen'],['gold','Goldkämpfer',s=>s.progress.peak>=250,'Gold-Rang erreicht'],['champion','Champion',s=>s.progress.cups>=1,'1 Turniersieg'],['ascended','Aufgestiegen',s=>s.progress.prestige>=1,'1 Prestige'],['weekly','Wochenheld',s=>s.progress.weeklyCompleted>=10,'10 Wochenmissionen']],
   frame:[['standard','Standard',()=>true,'Standard'],['emerald','Smaragd',s=>s.wins>=10,'10 Siege'],['gold','Gold',s=>s.progress.peak>=250,'Gold-Rang erreicht'],['nova','Nova',s=>s.progress.cups>=1,'1 Turniersieg'],['titan','Titan',s=>s.rivalWins[6]>=40,'TITAN bezwingen'],['omega','Omega',s=>s.rivalWins[7]>=60,'OMEGA bezwingen']]
 };
+for(const r of PRESTIGE_REWARDS){
+  for(const key of ['avatar','title','frame'])COSMETICS[key].push([r.id,r.title,s=>hasPrestigeReward(s,r.id),'Prestige '+r.stage]);
+}
 export function setProfile(s,key,value){
   if(key==='name'){s.progress.profile.name=String(value).trim().replace(/[\u0000-\u001f\u007f]/g,'').slice(0,24)||'Herausforderer';return true;}
   if(!Object.hasOwn(COSMETICS,key)||!COSMETICS[key].some(([id,,check])=>id===value&&check(s)))return false;
@@ -93,6 +100,6 @@ export function restoreProgress(s,raw,now){
       return {rounds:values.wins+values.losses+values.draws,...values};
     });
   }
-  if(Array.isArray(raw.matchHistory))p.matchHistory=raw.matchHistory.filter(m=>m&&['casual','tournament'].includes(m.mode)&&Number.isInteger(m.rival)&&m.rival>=0&&m.rival<RIVALS.length&&typeof m.won==='boolean'&&Number.isFinite(m.at)).slice(0,40).map(m=>({mode:m.mode,rival:m.rival,won:m.won,player:int(m.player,3),bot:int(m.bot,3),draws:int(m.draws),at:m.at,delta:Number.isFinite(m.delta)?Math.max(-15,Math.min(400,Math.trunc(m.delta))):0,forfeit:m.forfeit===true,...(Object.hasOwn(CUPS,m.cup)?{cup:m.cup}:{})}));
+  if(Array.isArray(raw.matchHistory))p.matchHistory=raw.matchHistory.filter(m=>m&&['casual','tournament'].includes(m.mode)&&Number.isInteger(m.rival)&&m.rival>=0&&m.rival<RIVALS.length&&typeof m.won==='boolean'&&Number.isFinite(m.at)).slice(0,40).map(m=>({mode:m.mode,rival:m.rival,won:m.won,player:int(m.player,3),bot:int(m.bot,3),draws:int(m.draws),at:m.at,delta:Number.isFinite(m.delta)?Math.max(-15,Math.min(500,Math.trunc(m.delta))):0,forfeit:m.forfeit===true,...(Object.hasOwn(CUPS,m.cup)?{cup:m.cup}:{})}));
   for(const k of ['name','avatar','title','frame'])if(typeof raw.profile?.[k]==='string')setProfile(s,k,raw.profile[k]);
 }
