@@ -19,7 +19,7 @@ for(const stage of stages)for(const strategy of strategies)for(const initialSeed
     const req=prestigeRequirements(stage);
     const order=strategy==='reactor'?['idle','boost','offline','training','coin','xp','streak']:['coin','xp','streak','idle','training','boost','offline'];
     if(s.coins<req.coins||levelInfo(s.xp).level<req.level||s.run.wins<req.wins){
-      for(const id of order)if(s.up[id]<(strategy==='reactor'?5:4)&&s.coins>req.coins/10){const before=s.coins;buy(s,id);upgradeSpend+=before-s.coins;}
+      for(const id of order)if(s.up[id]<(strategy==='reactor'?5:4)&&s.coins>req.coins/10){const purchase=buy(s,id);if(purchase)upgradeSpend+=purchase.total;}
     }
     peakProduction=Math.max(peakProduction,production(s));
     if(round%100===0)s=restore(JSON.parse(JSON.stringify(s)),now);

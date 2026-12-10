@@ -83,5 +83,6 @@ Unter **Einstellungen → Spielstand herunterladen** speicherst du Fortschritt, 
 Über **Mehr → Prestige** erreichst du die neue Übersicht. Prestige setzt den aktuellen Durchlauf zurück, behält aber Lebenszeitrekorde, Kosmetik, Missionen und Profil. +50 % Coin- und +25 % XP-Basisbonus je Stufe. Dreizehn Gegner, sechs Championships und acht Prestige-Meilensteine.
 - [Prestige und Balancing](docs/prestige-v1.4.md)
 - [Architektur und Spielstand](docs/save-v2.md)
-- [Backlog und QA](docs/V1.4-BACKLOG.md)
+- [Backlog](docs/V1.4-BACKLOG.md) und [QA-Nachweise](docs/TESTING-V1.4.md)
+- [72 gemessene Simulationen (JSON)](docs/prestige-simulation-results.json)
 - Simulation: `npm run simulate`
