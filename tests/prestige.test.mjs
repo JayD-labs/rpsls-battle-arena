@@ -54,7 +54,7 @@ test('backup failure aborts primary write and stale tabs cannot overwrite',()=>{
   assert.throws(()=>writeSave(fail,s,saved.raw,{prestigeBackup:backup}),/quota/);assert.equal(store.getItem(KEY),saved.raw);assert.equal(writeSave(store,s,'bad',{prestigeBackup:backup}).conflict,true);
 });
 test('prestige reward and rival gates survive reload and re-lock only run access',()=>{
-  const s=qualify(fresh(now));s.progress.prestige=25;qualify(s);assert.ok(unlocked(s,12));assert.ok(startMatch(s,'tournament',0,now,'infinity'));assert.equal(CUPS.infinity.rivals.length,5);
+  const s=qualify(fresh(now));s.progress.prestige=25;qualify(s);s.run.wins=s.wins=160;s.xp=Math.max(s.xp,50000);assert.ok(unlocked(s,12));assert.ok(startMatch(s,'tournament',0,now,'infinity'));assert.equal(CUPS.infinity.rivals.length,5);
   for(const r of PRESTIGE_REWARDS){assert.equal(hasPrestigeReward(s,r.id),r.stage<=25);if(r.stage<=25)assert.ok(setProfile(s,'avatar',r.id));}
   s.settings.prestigeTheme='prestige-25';assert.ok(prestige(s,now));assert.equal(unlocked(s,12),false);assert.equal(s.settings.prestigeTheme,'prestige-25');assert.ok(setProfile(s,'title','prestige-25'));assert.equal(restore(s,now).settings.prestigeTheme,'prestige-25');
 });
@@ -69,7 +69,7 @@ test('mission reward counters prevent a second payout after prestige',()=>{
 });
 test('all prestige championships pay only once at the final, retain lifetime records after reset',()=>{
   for(const id of ['phantom','nexus','infinity']){
-    const s=fresh(now);s.progress.prestige=25;qualify(s);s.xp=50000;
+    const s=fresh(now);s.progress.prestige=25;qualify(s);s.run.wins=s.wins=160;s.xp=50000;
     const c=CUPS[id];assert.ok(startMatch(s,'tournament',0,now,id));
     for(let i=0;i<c.rivals.length;i++){
       assert.equal(s.rival,c.rivals[i]);let result;
