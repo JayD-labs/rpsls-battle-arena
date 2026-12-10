@@ -505,3 +505,6 @@ persist();
 route();
 if(readOnlyTab)saveWarning(tabWarning,true);else if(storageWarning)saveWarning(storageWarning,storageBlocked);
 if(startBonus&&!storageWarning) announce('Offline-Guthaben · +'+num(startBonus)+' Coins');
+
+// Failure to install offline mode must never prevent normal play.
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
