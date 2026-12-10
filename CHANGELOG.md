@@ -13,4 +13,7 @@
 - Extend round history and winrate charts, rival and figure stats, grouped achievements, cosmetics, navigation and responsive layout.
 - Split all major views, optimize live statistic DOM updates, add bounded import validation and PWA offline asset generation.
 - Add Chromium/WebKit, keyboard/focus, deterministic rival, save migration and offline gameplay tests.
+- Stabilize duel height and move expanded rewards below controls; consolidate CSS overrides and safe-area clearance.
+- Fail closed on browsers without Web Locks; suspend inactive audio and skip reduced-motion waiting.
+- Add 10,500 simulated gameplay rounds, mobile result geometry and WCAG automated checks in Chromium and WebKit.
 - Remaining work and verification: docs/v1.3-backlog.md. No live release.
