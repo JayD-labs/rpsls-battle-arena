@@ -1,7 +1,9 @@
 import {dailyTasks,rankInfo,RANKS,COSMETICS,setProfile,STAGE_RP,CUP_RP,CUP_BONUS_RP,CUP_LOSS_RP} from './progression.js';
 import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,purchasePlan,trainingSeconds,chooseRival,reason,play,buy,advance,startMatch,matchFinished,exitMatch,nextTournament,tournamentActive} from './engine.js';
 
-import {$,num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass} from './game/ui.js';
+import {$,num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass,heading} from './game/ui.js';
+import {renderShop} from './views/shop.js';
+import {renderRivals} from './views/rivals.js';
 import {playSound,unlockSound} from './game/sound.js';
 import {KEY,readSave,writeSave,readBackup} from './game/storage.js';
 const pages={
@@ -78,7 +80,6 @@ function header() {
   sound.title=s.settings.sound?'Sound stummschalten':'Sound einschalten';
   document.body.dataset.motion=motion()?'on':'off';
 }
-const heading=(title,desc,actions='')=>'<div class="heading"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+actions+'</div>';
 function sideRival() {
   const i=s.rival, r=RIVALS[i], wins=s.rivalWins[i];
   return '<details class="glass rival-side arena-detail" id="rival-side"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary><i class="live-dot"></i> Aktiver Gegner · '+r.name+'</summary>'
@@ -140,21 +141,6 @@ function arena(){
     +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="match-controls">'+matchControls()+'</div><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div>'
     +'</section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+ ' Tagesmissionen · '+dailyTasks(s.progress.daily.day).filter((t,i)=>s.progress.daily.counts[i]>=t.goal).length+'/3</a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
 }
-function renderShop(){
-  const groups=[['Arena',['coin','xp','streak']],['Reaktor',['idle','boost']],['Training',['training']],['Kosmetik',['cards','fx']]];
-  const card=u=>{
-    const level=s.up[u.id], complete=level===u.max, blocked=u.requires&&!s.up[u.requires], price=cost(u,level);
-    const cosmetic=['cards','fx'].includes(u.id), plan=purchasePlan(s,u.id,cosmetic?1:buyQuantity);
-    const note=u.id==='training'?'Training zählt separat und läuft bei sichtbarem Spiel.':u.id==='streak'?'Wirkung bis zur achten Runde einer Serie.':cosmetic?'Kauf rüstet die Variante direkt aus.':'';
-    return '<article class="glass item" data-upgrade="'+u.id+'"><div class="item-top"><span class="badge-glyph hue-'+u.icon+'">'+icon(u.icon)+'</span><span class="tag">Stufe '+level+' / '+u.max+'</span></div><h3>'+u.name+'</h3>'+progress(level,u.max,u.name+' Stufe')+'<p>Aktuell <strong>'+u.effect(level)+'</strong></p><p>'+(complete?'Maximalstufe erreicht':'Nächste Stufe <strong>'+u.effect(level+1)+'</strong>')+'</p>'+(note?'<p class="support">'+note+'</p>':'')
-      +button(complete?'Ausgebaut':blocked?icon('lock')+' Reaktor benötigt':icon('coin')+' '+num(plan.total||price)+(cosmetic?' · Kaufen':' · +'+(plan.count||1)+' Stufe(n)'),'buy',{class:'accent full',data:attr('data-id',u.id),disabled:complete||Boolean(blocked)||!plan.count})
-      +'<small data-shortfall>'+(!complete&&!blocked&&price>s.coins?'Es fehlen '+num(price-s.coins)+' Coins.':'')+'</small></article>';
-  };
-  return heading('Upgrades','Setze deine Battle Coins für dauerhaften Fortschritt ein.')
-    +'<section class="glass economy"><div><span>'+icon('coin')+' Reaktorleistung</span><strong>'+num(production(s))+' <small>Coins / Min.</small></strong></div><div><span>'+icon('target')+' Auto-Training</span><strong>'+(s.up.training?trainingSeconds(s)+' Sek.':'Inaktiv')+'</strong></div><div><span>'+icon('clock')+' Offline-Guthaben</span><strong>Bis zu '+OFFLINE_LIMIT/3600+' Std.</strong></div></section>'
-    +'<div class="buy-quantity" role="group" aria-label="Kaufmenge">'+[1,5,100].map(n=>button(n===100?'Maximum':'×'+n,'buy-quantity',{class:buyQuantity===n?'accent':'subtle',data:attr('data-id',n)+' '+attr('aria-pressed',String(buyQuantity===n))})).join('')+'</div>'
-    +groups.map(([name,ids])=>'<section class="shop-group"><h2>'+name+'</h2><div class="grid cards shop-grid">'+ids.map(id=>card(UPGRADES.find(u=>u.id===id))).join('')+'</div></section>').join('');
-}
 function updateShopAffordability(){
   for(const u of UPGRADES){
     const card=$('[data-upgrade="'+u.id+'"]');if(!card)continue;
@@ -167,14 +153,6 @@ function updateShopAffordability(){
     const value=!complete&&!blocked&&price>s.coins?'Es fehlen '+num(price-s.coins)+' Coins.':'';
     if(shortfall.textContent!==value)shortfall.textContent=value;
   }
-}
-function renderRivals(){
-  return heading('Gegner','Vier Gegner, vier unterschiedliche Strategien.')
-  +'<div class="grid opponents">'+RIVALS.map((r,i)=>{
-    const open=unlocked(s,i), selected=s.rival===i,wins=s.rivalWins[i];
-    return '<article class="glass opponent" data-active="'+selected+'" style="--rival:'+r.color+'"><div class="opponent-show">'+art('rival-'+i)+'<span class="tag">'+r.tier+'</span></div><div class="item"><h2>'+r.name+'</h2><p class="quote">„'+r.line+'“</p><p>'+r.style+'</p><div class="progress-label"><span>'+ (wins>=r.goal?'Bezwungen':'Siege')+'</span><strong data-rival-counter>'+Math.min(wins,r.goal)+' / '+r.goal+'</strong></div>'+progress(wins,r.goal,'Siege gegen '+r.name)
-    +(open?button(selected?'Aktiv · Zur Arena':'Herausfordern','select-rival',{class:'accent full',data:attr('data-id',i)}):'<div class="lock-copy">'+icon('lock')+' Level '+r.level+' und '+r.wins+' Arena-Siege</div>')+'</div></article>';
-  }).join('')+'</div>';
 }
 function renderStats(){
   return heading('Statistiken','Deine Runden, Serien und dein Fortschritt in der Arena.')
@@ -260,7 +238,7 @@ function extendedStats(){
 function renderMore(){
   return heading('Mehr','Alle weiteren Spielbereiche.')+'<div class="grid two">'+morePages.map(id=>'<a class="glass item more-link" href="#'+id+'">'+icon(pages[id][1])+' '+pages[id][0]+'</a>').join('')+'</div>';
 }
-const views={arena,upgrades:renderShop,gegner:renderRivals,statistik:renderStats,bestenliste:renderRanks,erfolge:renderAchievements,regeln:renderRules,einstellungen:renderSettings,mehr:renderMore,challenges:renderChallenges,profil:renderProfile};
+const views={arena,upgrades:()=>renderShop(s,buyQuantity),gegner:()=>renderRivals(s),statistik:renderStats,bestenliste:renderRanks,erfolge:renderAchievements,regeln:renderRules,einstellungen:renderSettings,mehr:renderMore,challenges:renderChallenges,profil:renderProfile};
 function renderView(preserve=true) {
   const active=document.activeElement;
   const action=preserve?active?.dataset.action:undefined, id=active?.dataset.id, move=active?.dataset.move;
