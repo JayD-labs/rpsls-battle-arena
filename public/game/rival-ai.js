@@ -35,12 +35,16 @@ function adaptive(history) {
   return Array.from({length:5},(_,i)=>forecasts.reduce((sum,p,j)=>sum+p[i]*shares[j],0));
 }
 export function chooseRival(tier, history, rng=Math.random) {
-  if(tier===0 || history.length<3 || rng()<([1,.25,.16,.12][tier])) return uniform(rng);
-  const predicted=[null,frequency,pattern,adaptive][tier](history.slice(-80));
+  if(tier===0 || history.length<3 || rng()<([1,.25,.16,.12,.20,.14,.10,.08][tier]??1)) return uniform(rng);
+  const recent=h=>frequency(h,6);
+  const lag=h=>{const weights=frequency(h,15);for(let n=2;n<=5;n++){const sample=transitions(h,n);sample.forEach((v,i)=>weights[i]+=v*2);}return weights;};
+  const hybrid=h=>{const a=normalize(recent(h)),b=normalize(pattern(h));return a.map((v,i)=>v*.55+b[i]*.45);};
+  const ensemble=h=>{const a=adaptive(h),b=normalize(lag(h));return a.map((v,i)=>v*.7+b[i]*.3);};
+  const predicted=[null,frequency,pattern,adaptive,recent,lag,hybrid,ensemble][tier](history.slice(-80));
   const utility=FIGURES.map((_,i)=>predicted.reduce((sum,p,j)=>sum+p*outcome(i,j),0));
   const best=Math.max(...utility);
   const options=utility.flatMap((score,i)=>Math.abs(score-best)<1e-10?[i]:[]);
-  if(tier!==3 || rng()<.7) return options[Math.floor(rng()*options.length)];
+  if((tier!==3&&tier!==7) || rng()<.7) return options[Math.floor(rng()*options.length)];
   const weights=normalize(normalize(predicted).map((_,i)=>Math.exp(utility[i]*4)));
   let draw=rng();
   return weights.findIndex((weight,i)=>(draw-=weight)<0||i===4);
