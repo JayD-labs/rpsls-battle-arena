@@ -6,7 +6,7 @@ import {playSound,unlockSound} from './game/sound.js';
 import {KEY,readSave,writeSave,readBackup} from './game/storage.js';
 const pages={
   arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],statistik:['Statistiken','chart'],
-  bestenliste:['Bestenliste','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],challenges:['Missionen','target'],profil:['Profil','medal'],mehr:['Mehr','stack']
+  bestenliste:['Rekorde','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],challenges:['Missionen','target'],profil:['Profil','target'],mehr:['Mehr','stack']
 };
 let initial;
 try{initial=readSave(localStorage);}catch{initial={state:fresh(),raw:'',blocked:true,warning:'Lokaler Speicher ist nicht verfügbar.'};}
@@ -65,14 +65,14 @@ function timeLabel(seconds) {
 }
 function header() {
   const lv=levelInfo(s.xp);
-  if(!$('#hud').children.length) $('#hud').innerHTML='<div class="hud-coins">'+icon('coin')+'<span><strong></strong><small>Battle Coins</small></span></div><div class="hud-lvl">'+icon('bolt')+'<span><strong></strong>'+progress(0,lv.need,'Level-Fortschritt')+'</span></div><div class="hud-rank">'+icon('medal')+'<span><strong></strong><small>Rang</small></span></div>';
+  if(!$('#hud').children.length) $('#hud').innerHTML='<div class="hud-coins">'+icon('coin')+'<span><strong></strong><small>Battle Coins</small></span></div><div class="hud-lvl">'+icon('bolt')+'<span><strong></strong>'+progress(0,lv.need,'Level-Fortschritt')+'<small class="xp-copy"></small></span></div><div class="hud-rank">'+icon('medal')+'<span><strong></strong><small>Rang</small></span></div>';
   for(const [selector,value] of [['.hud-coins strong',num(s.coins)],['.hud-lvl strong','Level '+lv.level],['.hud-rank strong',rankInfo(s.progress.points)[0]]]){
     const node=$(selector);if(node.textContent!==value) node.textContent=value;node.title=value;
   }
   const bar=$('.hud-lvl progress');
-  bar.max=lv.need;bar.value=lv.current;bar.setAttribute('aria-label','Fortschritt zu Level '+(lv.level+1));
+  bar.max=lv.need;bar.value=lv.current;$('.xp-copy').textContent=num(lv.current)+' / '+num(lv.need)+' XP';$('.hud-rank strong').style.color=rankInfo(s.progress.points)[2];bar.setAttribute('aria-label','Fortschritt zu Level '+(lv.level+1));
   const sound=$('#sound');
-  sound.innerHTML=icon(s.settings.sound?'sound':'mute');
+  if(sound.dataset.enabled!==String(s.settings.sound)){sound.innerHTML=icon(s.settings.sound?'sound':'mute');sound.dataset.enabled=String(s.settings.sound);}
   sound.setAttribute('aria-pressed',String(s.settings.sound));
   sound.setAttribute('aria-label',s.settings.sound?'Sound stummschalten':'Sound einschalten');
   sound.title=s.settings.sound?'Sound stummschalten':'Sound einschalten';
@@ -112,7 +112,7 @@ function duel() {
     +'<div class="duel-top"><span><i class="live-dot"></i> '+(match?match.mode==='tournament'?'TURNIER · '+(i+1)+'/4':'BEST-OF-5':'FREIES SPIEL')+'</span><span>'+(match?r.name:'RUNDE '+num(rounds(s)+(last&&stage!=='ready'?0:1)))+'</span></div>'+matchScore
     +'<div class="fighters"><div class="fighter player"><div class="fighter-label">DU</div><div class="plinth" style="--fighter:'+(player?.color??'#79f0c6')+'">'+art(player?.id??s.progress.profile.avatar)+'</div><strong>'+(player?.name??escapeHTML(s.progress.profile.name))+'</strong></div>'
     +'<div class="versus" aria-hidden="true"><span>VS</span></div><div class="fighter enemy"><div class="fighter-label">'+r.name+'</div><div class="plinth" style="--fighter:'+(bot?.color??r.color)+'">'+art(bot?.id??('rival-'+i))+'</div><strong>'+(bot?.name??r.tier)+'</strong></div></div>'
-    +'<div class="battle-message" role="status" aria-live="polite"><strong>'+stateLabel+'</strong><p>'+commentary+'</p>'+payout+'</div></div>';
+    +'<div class="battle-message" role="status" aria-live="polite"><strong>'+stateLabel+'</strong><p>'+commentary+'</p>'+payout+'</div><div class="duel-progress"><div class="progress-label"><span>'+r.name+' · '+Math.min(s.rivalWins[i],r.goal)+' / '+r.goal+' Siege</span><strong>Serie: '+num(s.streak)+'</strong></div>'+progress(s.rivalWins[i],r.goal,'Gegnerfortschritt')+'</div></div>';
 }
 function choiceGrid(){
   return '<div class="choice-title"><h2>Wähle deine Figur</h2><span class="keyboard-hint">Tasten <kbd>1</kbd>–<kbd>5</kbd></span></div>'
@@ -138,25 +138,38 @@ function tutorial(){
 function arena(){
   return heading('Battle Arena','Schere, Stein, Papier, Echse, Spock.', '<button type="button" class="button subtle how" data-action="tutorial-show" aria-label="Kurzanleitung">'+icon('help')+' Kurzanleitung</button>')
     +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="match-controls">'+matchControls()+'</div><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div>'
-    +'</section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+' Tagesmissionen</a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
+    +'</section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+ ' Tagesmissionen · '+dailyTasks(s.progress.daily.day).filter((t,i)=>s.progress.daily.counts[i]>=t.goal).length+'/3</a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
 }
 function renderShop(){
+  const groups=[['Arena',['coin','xp','streak']],['Reaktor',['idle','boost']],['Training',['training']],['Kosmetik',['cards','fx']]];
+  const card=u=>{
+    const level=s.up[u.id], complete=level===u.max, blocked=u.requires&&!s.up[u.requires], price=cost(u,level);
+    const cosmetic=['cards','fx'].includes(u.id);
+    const note=u.id==='training'?'Training zählt separat und läuft bei sichtbarem Spiel.':u.id==='streak'?'Wirkung bis zur achten Runde einer Serie.':cosmetic?'Kauf rüstet die Variante direkt aus.':'';
+    return '<article class="glass item" data-upgrade="'+u.id+'"><div class="item-top"><span class="badge-glyph hue-'+u.icon+'">'+icon(u.icon)+'</span><span class="tag">Stufe '+level+' / '+u.max+'</span></div><h3>'+u.name+'</h3>'+progress(level,u.max,u.name+' Stufe')+'<p>Aktuell <strong>'+u.effect(level)+'</strong></p><p>'+(complete?'Maximalstufe erreicht':'Nächste Stufe <strong>'+u.effect(level+1)+'</strong>')+'</p>'+(note?'<p class="support">'+note+'</p>':'')
+      +button(complete?'Ausgebaut':blocked?icon('lock')+' Reaktor benötigt':icon('coin')+' '+num(price)+(cosmetic?' · Kaufen':' · Verbessern'),'buy',{class:'accent full',data:attr('data-id',u.id),disabled:complete||Boolean(blocked)||price>s.coins})
+      +'<small data-shortfall>'+(!complete&&!blocked&&price>s.coins?'Es fehlen '+num(price-s.coins)+' Coins.':'')+'</small></article>';
+  };
   return heading('Upgrades','Setze deine Battle Coins für dauerhaften Fortschritt ein.')
     +'<section class="glass economy"><div><span>'+icon('coin')+' Reaktorleistung</span><strong>'+num(production(s))+' <small>Coins / Min.</small></strong></div><div><span>'+icon('target')+' Auto-Training</span><strong>'+(s.up.training?trainingSeconds(s)+' Sek.':'Inaktiv')+'</strong></div><div><span>'+icon('clock')+' Offline-Guthaben</span><strong>Bis zu '+OFFLINE_LIMIT/3600+' Std.</strong></div></section>'
-    +'<div class="grid cards">'+UPGRADES.map(u=>{
-      const level=s.up[u.id], complete=level===u.max, blocked=u.requires&&!s.up[u.requires], price=cost(u,level);
-      const note=u.id==='training'?'Zwei unabhängige Zufallszüge pro Simulation. Training zählt separat und läuft bei sichtbarem Spiel.':u.id==='streak'?'Wirkung bis zur achten Runde einer Serie.':u.id==='cards'||u.id==='fx'?'Wechsle gekaufte Varianten in den Einstellungen.':'';
-      return '<article class="glass item"><div class="item-top"><span class="badge-glyph hue-'+u.icon+'">'+icon(u.icon)+'</span><span class="tag">Stufe '+level+' / '+u.max+'</span></div><h2>'+u.name+'</h2><p>Aktuell <strong>'+u.effect(level)+'</strong></p><p>'+ (complete?'Maximalstufe erreicht':'Nächste Stufe <strong>'+u.effect(level+1)+'</strong>')+'</p>'+(note?'<p class="support">'+note+'</p>':'')
-      +button(complete?'Ausgebaut':blocked?icon('lock')+' Reaktor benötigt':icon('coin')+' '+num(price)+' · Verbessern','buy',{class:'accent full',data:attr('data-id',u.id),disabled:complete||Boolean(blocked)||price>s.coins})
-      +(!complete&&!blocked&&price>s.coins?'<small>Es fehlen '+num(price-s.coins)+' Coins.</small>':'')+'</article>';
-    }).join('')+'</div>';
+    +groups.map(([name,ids])=>'<section class="shop-group"><h2>'+name+'</h2><div class="grid cards shop-grid">'+ids.map(id=>card(UPGRADES.find(u=>u.id===id))).join('')+'</div></section>').join('');
+}
+function updateShopAffordability(){
+  for(const u of UPGRADES){
+    const card=$('[data-upgrade="'+u.id+'"]');if(!card)continue;
+    const level=s.up[u.id], price=cost(u,level), complete=level===u.max, blocked=u.requires&&!s.up[u.requires];
+    const control=$('[data-action="buy"]',card), shortfall=$('[data-shortfall]',card);
+    control.disabled=complete||Boolean(blocked)||price>s.coins;
+    const value=!complete&&!blocked&&price>s.coins?'Es fehlen '+num(price-s.coins)+' Coins.':'';
+    if(shortfall.textContent!==value)shortfall.textContent=value;
+  }
 }
 function renderRivals(){
   return heading('Gegner','Vier Gegner, vier unterschiedliche Strategien.')
   +'<div class="grid opponents">'+RIVALS.map((r,i)=>{
     const open=unlocked(s,i), selected=s.rival===i,wins=s.rivalWins[i];
-    return '<article class="glass opponent" style="--rival:'+r.color+'"><div class="opponent-show">'+art('rival-'+i)+'<span class="tag">'+r.tier+'</span></div><div class="item"><h2>'+r.name+'</h2><p class="quote">„'+r.line+'“</p><p>'+r.style+'</p><div class="progress-label"><span>'+ (wins>=r.goal?'Bezwungen':'Siege')+'</span><strong data-rival-counter>'+Math.min(wins,r.goal)+' / '+r.goal+'</strong></div>'+progress(wins,r.goal,'Siege gegen '+r.name)
-    +(open?button(selected?'Zur Arena':'Herausfordern','select-rival',{class:'accent full',data:attr('data-id',i)}):'<div class="lock-copy">'+icon('lock')+' Level '+r.level+' und '+r.wins+' Arena-Siege</div>')+'</div></article>';
+    return '<article class="glass opponent" data-active="'+selected+'" style="--rival:'+r.color+'"><div class="opponent-show">'+art('rival-'+i)+'<span class="tag">'+r.tier+'</span></div><div class="item"><h2>'+r.name+'</h2><p class="quote">„'+r.line+'“</p><p>'+r.style+'</p><div class="progress-label"><span>'+ (wins>=r.goal?'Bezwungen':'Siege')+'</span><strong data-rival-counter>'+Math.min(wins,r.goal)+' / '+r.goal+'</strong></div>'+progress(wins,r.goal,'Siege gegen '+r.name)
+    +(open?button(selected?'Aktiv · Zur Arena':'Herausfordern','select-rival',{class:'accent full',data:attr('data-id',i)}):'<div class="lock-copy">'+icon('lock')+' Level '+r.level+' und '+r.wins+' Arena-Siege</div>')+'</div></article>';
   }).join('')+'</div>';
 }
 function renderStats(){
@@ -189,7 +202,7 @@ function renderRules(){
 }
 const personalRows=()=>[['Längste Siegesserie',num(s.bestStreak)+' Siege'],['Höchstes Level','Level '+levelInfo(s.xp).level],['Siege insgesamt',num(s.wins)],['Verdiente Battle Coins',num(s.earned)],...RIVALS.map((r,i)=>[r.name,num(s.rivalWins[i])+' Siege'])];
 function renderRanks(){
-  return heading('Bestenliste','Deine persönlichen Arena-Rekorde.')
+  return heading('Rekorde','Deine persönlichen Arena-Rekorde.')
     +'<section class="glass item"><h2>'+icon('trophy')+' Persönliche Rekorde</h2>'+table(['Rekord','Wert'],personalRows())+'</section>';
 }
 function select(label,action,names,value,max){
@@ -481,8 +494,8 @@ setInterval(()=>{
     const best=controls.querySelector('[data-action="match-start"]'), cup=controls.querySelector('[data-action="cup-start"]');
     if((best&&best.disabled!==(locked||!unlocked(s,1)||best.getAttribute('aria-pressed')==='true'))||(cup&&cup.disabled!==(locked||!unlocked(s,3)||cup.getAttribute('aria-pressed')==='true'))) controls.innerHTML=next;
   }
-  if(page==='statistik') $('#stats-live').innerHTML=statsBody();
-  if(page==='upgrades'&&(result.passive||result.trained)) renderView();
+  if(page==='statistik'){const node=$('#stats-live'),next=statsBody();if(node.innerHTML!==next)node.innerHTML=next;}
+  if(page==='upgrades'&&(result.passive||result.trained)) updateShopAffordability();
   if(result.achievements.length){announce(result.achievements.join(' · ')); if(page==='erfolge') renderView();}
   if(Date.now()-lastPersist>=5000) persist();
 },1000);
