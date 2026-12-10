@@ -1,4 +1,4 @@
-const multiple = (base, step, n) => Math.round((base + n*step)*100)/100;
+const multiple = (base, step, n) => new Intl.NumberFormat('de-DE',{maximumFractionDigits:2}).format(Math.round((base + n*step)*100)/100);
 export const UPGRADES = [
   {id:'coin',name:'Coin-Multiplikator',icon:'coin',base:45,growth:1.75,max:10,effect:n=>'×'+multiple(1,.2,n)+' Arena-Coins'},
   {id:'xp',name:'XP-Multiplikator',icon:'bolt',base:65,growth:1.75,max:10,effect:n=>'×'+multiple(1,.18,n)+' Arena-XP'},
