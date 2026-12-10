@@ -1,16 +1,15 @@
-// A held origin-scoped Web Lock serializes active game sessions. On older
-// browsers the storage module still rejects stale writes optimistically.
+// Only a confirmed origin-scoped Web Lock may write a shared local save.
+// Without Web Locks fail closed; an optimistic check is not atomic.
 export const SESSION_LOCK='rpsls-arena-v1-writer';
 export function acquireSessionLock(locks){
-  if(!locks?.request)return Promise.resolve('optimistic');
+  if(!locks?.request)return Promise.resolve('unsupported');
   return new Promise(resolve=>{
     try{
       locks.request(SESSION_LOCK,{mode:'exclusive',ifAvailable:true},lock=>{
         if(!lock){resolve('read-only');return;}
         resolve('exclusive');
-        // The document owns the lock until its execution context is destroyed.
         return new Promise(()=>{});
-      }).catch(()=>resolve('optimistic'));
-    }catch{resolve('optimistic');}
+      }).catch(()=>resolve('unsupported'));
+    }catch{resolve('unsupported');}
   });
 }
