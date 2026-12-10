@@ -1,0 +1,17 @@
+let audio;
+export function unlockSound(){try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}}
+export function playSound(result,enabled) {
+  if(!enabled) return;
+  try {
+    audio??=new AudioContext();
+    audio.resume().catch(()=>{});
+    const notes=result===1?[392,523.25,659.25]:result===0?[330,392]:[294,220];
+    notes.forEach((f,i)=>{
+      const oscillator=audio.createOscillator(), gain=audio.createGain(), t=audio.currentTime+i*.088;
+      oscillator.type='triangle';oscillator.frequency.value=f;
+      gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.10,t+.014);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+.19);
+      oscillator.connect(gain);gain.connect(audio.destination);oscillator.start(t);oscillator.stop(t+.20);
+    });
+  }catch{}
+}
