@@ -360,3 +360,6 @@ nav .nav-more,nav .nav-desktop{display:flex}
 #challenges section,#content>section{margin-bottom:12px}
 #stats-live>section{margin-top:12px}
 @media(max-width:560px){.profile-card{align-items:flex-start;gap:10px}.profile-card .avatar-frame{width:64px;height:64px}.cup-step small{font-size:.63rem}.cosmetic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.profile-card h2,.fighter strong{overflow-wrap:anywhere}
+@media(min-width:701px){nav:has(.nav-desktop[aria-current=page]) .nav-more[aria-current=true]{background:transparent;color:#acb9cc;border-color:transparent}}

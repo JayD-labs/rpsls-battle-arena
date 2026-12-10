@@ -254,7 +254,7 @@ export function restore(raw,now=Date.now()) {
   const validMove=i=>Number.isInteger(i)&&i>=0&&i<5;
   s.history=Array.isArray(raw.history)?raw.history.filter(validMove).slice(-80):[];
   s.recent=Array.isArray(raw.recent)?raw.recent.filter(x=>x&&validMove(x.player)&&validMove(x.bot)&&Number.isInteger(x.rival)&&x.rival>=0&&x.rival<4&&Number.isFinite(x.at)).slice(0,20).map(x=>({player:x.player,bot:x.bot,rival:x.rival,at:x.at,result:outcome(x.player,x.bot)})):[];
-  s.achievements=Array.isArray(raw.achievements)?ACHIEVEMENTS.map(a=>a[0]).filter(id=>raw.achievements.includes(id)):[];
+  s.achievements=Array.isArray(raw.achievements)?[...new Set(raw.achievements.filter(id=>ACHIEVEMENTS.some(a=>a[0]===id)))]:[];
   s.rivalWins=s.rivalWins.map((_,i)=>integer(raw.rivalWins?.[i],s.wins));
   s.figureWins=s.figureWins.map((_,i)=>integer(raw.figureWins?.[i],s.wins));
   for(const u of UPGRADES) s.up[u.id]=integer(raw.up[u.id],u.max);

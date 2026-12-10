@@ -157,7 +157,7 @@ function renderRivals(){
 }
 function renderStats(){
   return heading('Statistiken','Deine Runden, Serien und dein Fortschritt in der Arena.')
-    +'<div id="stats-live">'+statsBody()+extendedStats()+'</div>';
+    +'<div id="stats-live">'+statsBody()+'</div>'+extendedStats();
 }
 function statsBody() {
   return '<div class="grid stat-grid">'+metrics().map(([label,value,glyph])=>'<div class="glass stat-tile"><span>'+icon(glyph)+' '+label+'</span><strong>'+metricValue(value)+'</strong></div>').join('')+'</div>'
@@ -229,10 +229,12 @@ function renderProfile(){
 function extendedStats(){
   const p=s.progress;
   const stats=(rows,names)=>table(['Name','Runden','Siege','Winrate'],rows.map((row,i)=>[names[i],num(row.rounds),num(row.wins),percent(row)]));
+  const ranked=p.matchHistory.filter(m=>m.mode==='ranked').slice(0,10);
+  const trend=ranked.length?'<p>Letzte '+ranked.length+' Ranglisten-Matches: '+num(ranked.filter(m=>m.won).length/ranked.length*100)+' % Siege · '+(ranked.reduce((n,m)=>n+m.delta,0)>0?'+':'')+num(ranked.reduce((n,m)=>n+m.delta,0))+' RP netto · Bestwert '+num(p.peak)+' RP</p>':'<p>Spiele Ranglisten-Matches, um deinen Leistungstrend zu sehen.</p>';
   const history=p.matchHistory.length?table(['Modus / Gegner','Ergebnis','Stand','RP','Datum'],p.matchHistory.map(m=>[matchLabel[m.mode]+' / '+RIVALS[m.rival].name,m.won?'Sieg':m.forfeit?'Abbruch':'Niederlage',m.player+' : '+m.bot,m.delta>0?'+'+m.delta:String(m.delta),new Date(m.at).toLocaleDateString('de-DE')])):'<p>Noch keine Matches seit v1.2.</p>';
   const preferred=p.figureStats.reduce((best,row,i)=>row.rounds>p.figureStats[best].rounds?i:best,0);
   const best=p.figureStats.reduce((best,row,i)=>row.rounds&&(!p.figureStats[best].rounds||row.wins/row.rounds>p.figureStats[best].wins/p.figureStats[best].rounds)?i:best,0);
-  return '<section class="glass item"><h2>Gegneranalyse · seit v1.2</h2>'+stats(p.rivalStats,RIVALS.map(r=>r.name))+'</section><section class="glass item"><h2>Figurenanalyse · seit v1.2</h2><p>Häufigste Figur: '+(p.figureStats[preferred].rounds?FIGURES[preferred].name:'–')+' · Beste Winrate: '+(p.figureStats[best].rounds?FIGURES[best].name+' ('+percent(p.figureStats[best])+')':'–')+'</p>'+stats(p.figureStats,FIGURES.map(f=>f.name))+'</section>'+rankCard()+'<section class="glass item"><h2>Matchhistorie (letzte 40)</h2>'+history+'</section>';
+  return '<section class="glass item"><h2>Gegneranalyse · seit v1.2</h2>'+stats(p.rivalStats,RIVALS.map(r=>r.name))+'</section><section class="glass item"><h2>Figurenanalyse · seit v1.2</h2><p>Häufigste Figur: '+(p.figureStats[preferred].rounds?FIGURES[preferred].name:'–')+' · Beste Winrate: '+(p.figureStats[best].rounds?FIGURES[best].name+' ('+percent(p.figureStats[best])+')':'–')+'</p>'+stats(p.figureStats,FIGURES.map(f=>f.name))+'</section>'+rankCard()+'<section class="glass item"><h2>Matchhistorie (letzte 40)</h2>'+trend+history+'</section>';
 }
 function renderMore(){
   return heading('Mehr','Alle weiteren Spielbereiche.')+'<div class="grid two">'+morePages.map(id=>'<a class="glass item more-link" href="#'+id+'">'+icon(pages[id][1])+' '+pages[id][0]+'</a>').join('')+'</div>';
@@ -254,7 +256,7 @@ function route(){
   const next=Object.hasOwn(pages,hash)?hash:'arena';
   if(page===next) return;
   page=next;
-  $('#nav').innerHTML=Object.entries(pages).map(([id,[label,glyph]])=>'<a class="'+(primaryPages.includes(id)?'nav-primary':id==='mehr'?'nav-more':desktopPages.includes(id)?'nav-desktop':'nav-secondary')+'" href="#'+id+'" '+(id===page?'aria-current="page"':id==='mehr'&&morePages.includes(page)&&!desktopPages.includes(page)?'aria-current="true"':'')+'>'+icon(glyph)+' '+label+'</a>').join('');
+  $('#nav').innerHTML=Object.entries(pages).map(([id,[label,glyph]])=>'<a class="'+(primaryPages.includes(id)?'nav-primary':id==='mehr'?'nav-more':desktopPages.includes(id)?'nav-desktop':'nav-secondary')+'" href="#'+id+'" '+(id===page?'aria-current="page"':id==='mehr'&&morePages.includes(page)?'aria-current="true"':'')+'>'+icon(glyph)+' '+label+'</a>').join('');
   renderView(false);
   if(focusOnRoute){window.scrollTo(0,0);$('#content').focus({preventScroll:true});}
   focusOnRoute=true;
@@ -489,7 +491,7 @@ setInterval(()=>{
     const start=controls.querySelector('[data-action="match-start"]');
     if(start && start.disabled!==(locked||!unlocked(s,1))) controls.innerHTML=next;
   }
-  if(page==='statistik') $('#stats-live').innerHTML=statsBody()+extendedStats();
+  if(page==='statistik') $('#stats-live').innerHTML=statsBody();
   if(page==='upgrades'&&(result.passive||result.trained)) renderView();
   if(result.achievements.length){announce(result.achievements.join(' · ')); if(page==='erfolge') renderView();}
   if(Date.now()-lastPersist>=5000) persist();
