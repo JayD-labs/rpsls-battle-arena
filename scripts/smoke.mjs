@@ -9,7 +9,8 @@ try{
   const url='http://127.0.0.1:5189/';
   for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
   browser=await chromium.launch({headless:true});
-  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const save=fresh();save.wins=30;save.xp=4000;save.settings.tutorial=true;
   await page.addInitScript(s=>{Math.random=()=>.4;if(!localStorage.getItem('rpsls-arena-v1'))localStorage.setItem('rpsls-arena-v1',JSON.stringify(s));},save);
