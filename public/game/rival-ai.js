@@ -1,0 +1,47 @@
+import {FIGURES,outcome} from './rules.js';
+export const uniform=rng=>Math.floor(rng()*5);
+function frequency(history,limit=35) {
+  const weights=Array(5).fill(.65);
+  history.slice(-limit).forEach(choice=>weights[choice]++);
+  return weights;
+}
+function transitions(history, size) {
+  const weights=Array(5).fill(0);
+  const suffix=history.slice(-size);
+  for(let i=0;i+size<history.length;i++){
+    if(suffix.length===size && suffix.every((move,j)=>move===history[i+j])) weights[history[i+size]]++;
+  }
+  return weights;
+}
+function pattern(history) {
+  for(const size of [4,3,2,1]){
+    const sample=transitions(history,size);
+    if(sample.reduce((a,b)=>a+b,0)>=2) return sample.map(n=>n+.3);
+  }
+  return frequency(history);
+}
+const normalize=weights=>{const sum=weights.reduce((a,b)=>a+b,0);return weights.map(n=>n/sum);};
+const likelihood=(weights,actual)=>Math.log(normalize(weights)[actual]);
+function adaptive(history) {
+  const models=[h=>frequency(h,9),h=>frequency(h,50),pattern,h=>Array.from({length:5},(_,i)=>i===h.at(-1)?4:1)];
+  const start=Math.max(2,history.length-16);
+  const score=models.map(model=>{
+    let total=0;
+    for(let i=start;i<history.length;i++) total+=likelihood(model(history.slice(0,i)),history[i]);
+    return Math.exp(total/4/(Math.max(1,history.length-start)/8));
+  });
+  const shares=normalize(score);
+  const forecasts=models.map(model=>normalize(model(history)));
+  return Array.from({length:5},(_,i)=>forecasts.reduce((sum,p,j)=>sum+p[i]*shares[j],0));
+}
+export function chooseRival(tier, history, rng=Math.random) {
+  if(tier===0 || history.length<3 || rng()<([1,.25,.16,.12][tier])) return uniform(rng);
+  const predicted=[null,frequency,pattern,adaptive][tier](history.slice(-80));
+  const utility=FIGURES.map((_,i)=>predicted.reduce((sum,p,j)=>sum+p*outcome(i,j),0));
+  const best=Math.max(...utility);
+  const options=utility.flatMap((score,i)=>Math.abs(score-best)<1e-10?[i]:[]);
+  if(tier!==3 || rng()<.7) return options[Math.floor(rng()*options.length)];
+  const weights=normalize(normalize(predicted).map((_,i)=>Math.exp(utility[i]*4)));
+  let draw=rng();
+  return weights.findIndex((weight,i)=>(draw-=weight)<0||i===4);
+}
