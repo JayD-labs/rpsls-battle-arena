@@ -138,5 +138,14 @@ try{
   await pPage.goto(url+'#prestige');await pPage.locator('[data-action="restore-prestige-backup"]').click();await pPage.locator('#modal button[value="confirm"]').click();
   await pPage.waitForFunction(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).progress.prestige===0);
   await prestigeContext.close();
+  const migrationContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const mPage=await migrationContext.newPage();const legacy=fresh();legacy.version=1;delete legacy.run;delete legacy.lifetime;delete legacy.prestigeData;legacy.coins=777;legacy.earned=777;legacy.xp=4000;legacy.wins=30;legacy.rivalWins=[5,8,12,5,0,0,0,0];legacy.progress.prestige=1;legacy.settings.tutorial=true;
+  const legacyRaw=JSON.stringify(legacy);await mPage.addInitScript(raw=>{if(!localStorage.getItem('rpsls-arena-v1'))localStorage.setItem('rpsls-arena-v1',raw);},legacyRaw);
+  await mPage.goto(url+'#prestige');await mPage.locator('.prestige-hero').waitFor();
+  assert.equal(await mPage.evaluate(()=>localStorage.getItem('rpsls-arena-v1-pre-v2')),legacyRaw);
+  assert.equal(await mPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).version),2);
+  assert.equal(await mPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).run.wins),30);
+  assert.equal(await mPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).xp),4000);
+  await migrationContext.close();
   assert.deepEqual(errors,[]);console.log('Browser smoke: mobile + desktop, profile, tournament-only rank, stats, persistence passed');
 }finally{await browser?.close();server.kill();}

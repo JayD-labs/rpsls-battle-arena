@@ -220,7 +220,11 @@ function confirm(title,description,label,run,danger=false) {
 }
 function loadSave(next,options={}) {
   next.lastAt=Date.now();
-  s=next;last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;try{stored=localStorage.getItem(KEY)??'';}catch{}const ok=persist(true,options);renderView();return ok;
+  if(readOnlyTab)return false;
+  const previous=s;
+  s=next;
+  if(!persist(true,options)){s=previous;renderView();return false;}
+  last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;renderView();return true;
 }
 function exportSave(){
   if(!readOnlyTab){updateFromStorage();advance(s,Date.now(),!document.hidden);persist();}

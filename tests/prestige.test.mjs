@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,restore,play,advance,canPrestige,prestige,unlocked,RIVALS,production,startMatch,levelInfo,UPGRADES} from '../public/engine.js';
+import {fresh,restore,play,advance,canPrestige,prestige,unlocked,RIVALS,production,startMatch,nextTournament,levelInfo,UPGRADES} from '../public/engine.js';
 import {prestigeRequirements,coinMultiplier,xpMultiplier} from '../public/game/prestige-config.js';
 import {PRESTIGE_REWARDS,hasPrestigeReward} from '../public/game/prestige-rewards.js';
 import {setProfile,CUPS} from '../public/progression.js';
@@ -57,4 +57,27 @@ test('prestige reward and rival gates survive reload and re-lock only run access
   const s=qualify(fresh(now));s.progress.prestige=25;qualify(s);assert.ok(unlocked(s,12));assert.ok(startMatch(s,'tournament',0,now,'infinity'));assert.equal(CUPS.infinity.rivals.length,5);
   for(const r of PRESTIGE_REWARDS){assert.equal(hasPrestigeReward(s,r.id),r.stage<=25);if(r.stage<=25)assert.ok(setProfile(s,'avatar',r.id));}
   s.settings.prestigeTheme='prestige-25';assert.ok(prestige(s,now));assert.equal(unlocked(s,12),false);assert.equal(s.settings.prestigeTheme,'prestige-25');assert.ok(setProfile(s,'title','prestige-25'));assert.equal(restore(s,now).settings.prestigeTheme,'prestige-25');
+});
+
+test('mission reward counters prevent a second payout after prestige',()=>{
+  const s=fresh(now);
+  for(let i=0;i<200;i++){const p=i%5;play(s,p,[2,0,1,2,0][p],now);}
+  const daily=structuredClone(s.progress.daily),weekly=structuredClone(s.progress.weekly);
+  qualify(s);assert.ok(prestige(s,now));
+  for(let i=0;i<200;i++){const p=i%5;assert.equal(play(s,p,[2,0,1,2,0][p],now).rewards.missions,0);}
+  assert.deepEqual(s.progress.daily,daily);assert.deepEqual(s.progress.weekly,weekly);
+});
+test('all prestige championships pay only once at the final, retain lifetime records after reset',()=>{
+  for(const id of ['phantom','nexus','infinity']){
+    const s=fresh(now);s.progress.prestige=25;qualify(s);s.xp=50000;
+    const c=CUPS[id];assert.ok(startMatch(s,'tournament',0,now,id));
+    for(let i=0;i<c.rivals.length;i++){
+      assert.equal(s.rival,c.rivals[i]);let result;
+      for(let j=0;j<3;j++)result=play(s,0,2,now);
+      const final=i===c.rivals.length-1;assert.equal(result.tournamentBonus,final?c.coins:0);assert.equal(s.progress.points,final?c.points:0);
+      if(!final){assert.ok(nextTournament(s));}else assert.throws(()=>play(s,0,2,now));
+    }
+    assert.equal(s.progress.cups,1);assert.equal(s.run.cups,1);assert.equal(s.progress.rankWins,1);
+    qualify(s);assert.ok(prestige(s,now));assert.equal(s.run.cups,0);assert.equal(s.progress.cups,1);assert.equal(s.progress.peak,c.points);assert.equal(s.progress.points,0);
+  }
 });

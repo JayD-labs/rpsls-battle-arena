@@ -27,9 +27,9 @@ export function writeSave(storage,state,expected,{replace=false,prestigeBackup=n
   const current=storage.getItem(KEY)??'';
   if(current!==expected)return {ok:false,conflict:true};
   const snapshot=JSON.stringify(state);
-  if(current===snapshot)return {ok:true,raw:snapshot};
   if(prestigeBackup!==null){parseSave(prestigeBackup);storage.setItem(PRESTIGE_BACKUP_KEY,prestigeBackup);}
   if(migrationBackup!==null){parseSave(migrationBackup);if(!storage.getItem(MIGRATION_BACKUP_KEY))storage.setItem(MIGRATION_BACKUP_KEY,migrationBackup);}
+  if(current===snapshot)return {ok:true,raw:snapshot};
   if(current){
     let valid=true;
     try{parseSave(current);}catch{valid=false;}
