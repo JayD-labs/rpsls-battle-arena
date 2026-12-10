@@ -21,19 +21,23 @@ try{
   await page.locator('[data-action="profile-name"]').click();
   await page.locator('[data-id="avatar:spock"]').click();
   assert.equal(await page.locator('.profile-card h2').textContent(),'JD <Arena>');
-  await page.goto(url+'#challenges');await page.locator('[data-action="rank-start"]').first().waitFor();
+  await page.goto(url+'#challenges');await page.locator('[data-action="cup-start"]').waitFor();
   assert.equal(await page.locator('.mission').count(),3);
-  await page.locator('[data-action="rank-start"][data-id="0"]').click();
-  await page.locator('.match-score').waitFor();
-  for(let i=0;i<3;i++){await page.locator('[data-move="0"]').click();await page.locator('.duel.revealed').waitFor();}
-  assert.match(await page.locator('.match-score').textContent(),/Match gewonnen/);
-  assert.match(await page.locator('.payout').textContent(),/Coins/);
-  await page.reload();await page.locator('.match-score').waitFor();assert.match(await page.locator('.match-score').textContent(),/Match gewonnen/);
-  await page.goto(url+'#challenges');await page.locator('[data-action="cup-start"]').click();
+  assert.equal(await page.locator('[data-action="rank-start"]').count(),0);
+  await page.locator('[data-action="cup-start"]').click();
   await page.locator('.match-score').waitFor();assert.match(await page.locator('.duel-top').textContent(),/TURNIER/);
   for(let i=0;i<3;i++){await page.locator('[data-move="0"]').click();await page.locator('.duel.revealed').waitFor();}
+  assert.match(await page.locator('.match-score').textContent(),/Match gewonnen/);
+  assert.match(await page.locator('#match-controls').textContent(),/25 RP vorgemerkt/);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).progress.points),0);
+  await page.reload();await page.locator('[data-action="tournament-next"]').waitFor();
+  assert.match(await page.locator('#match-controls').textContent(),/25 RP vorgemerkt/);
   await page.locator('[data-action="tournament-next"]').click();
   assert.match(await page.locator('.match-score').textContent(),/VEX/);
+  await page.locator('[data-action="match-exit"]').click();
+  await page.locator('#modal button[value="confirm"]').click();
+  await page.locator('.match-score').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).progress.rankLosses),1);
   await page.goto(url+'#statistik');await page.getByText('Gegneranalyse · seit v1.2').waitFor();
   assert.match(await page.locator('#content').textContent(),/Matchhistorie/);
   for(const hash of ['arena','challenges','profil','statistik','mehr']){
@@ -41,5 +45,5 @@ try{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow: '+hash);
   }
   await page.setViewportSize({width:1280,height:900});assert.equal(await page.locator('#nav a:visible').count(),6);
-  assert.deepEqual(errors,[]);console.log('Browser smoke: mobile + desktop, profile, ranked, tournament, stats, persistence passed');
+  assert.deepEqual(errors,[]);console.log('Browser smoke: mobile + desktop, profile, tournament-only rank, stats, persistence passed');
 }finally{await browser?.close();server.kill();}

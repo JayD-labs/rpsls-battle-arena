@@ -18,14 +18,22 @@ test('daily missions pay once, reset at local midnight and do not count auto-tra
   s.up.training=1;for(let i=0;i<4;i++)advance(s,s.lastAt+15000,true);
   assert.deepEqual(s.progress.daily.counts,[0,0,0]);
 });
-test('ranked wins, losses, forfeits, floor and peak',()=>{
-  const s=ready();assert.ok(startMatch(s,'ranked',3,now));
-  for(let i=0;i<3;i++)win(s);
-  assert.equal(s.progress.points,40);assert.equal(s.progress.rankWins,1);
-  assert.equal(s.progress.matchHistory[0].delta,40);
-  startMatch(s,'ranked',0,now);exitMatch(s,now);assert.equal(s.progress.points,25);assert.equal(s.progress.matchHistory[0].forfeit,true);
-  for(let j=0;j<2;j++){startMatch(s,'ranked',0,now);for(let i=0;i<3;i++)play(s,0,1,now);}
-  assert.equal(s.progress.points,0);assert.equal(s.progress.peak,40);assert.equal(s.progress.rankLosses,3);assert.equal(rankInfo(250)[0],'Gold');
+test('RP only from full championship; failed or abandoned runs lose at most 15',()=>{
+  let s=ready();assert.equal(startMatch(s,'ranked',3,now),false);
+  for(let i=0;i<20;i++)win(s);
+  assert.equal(s.progress.points,0);
+  assert.ok(startMatch(s));for(let i=0;i<3;i++)win(s);assert.equal(s.progress.points,0);
+  s.progress.points=30;s.progress.peak=30;
+  startMatch(s,'tournament');for(let i=0;i<3;i++)win(s);
+  assert.equal(s.progress.points,30);
+  s=restore(JSON.parse(JSON.stringify(s)),now);
+  exitMatch(s,now);assert.equal(s.progress.points,15);assert.equal(s.progress.matchHistory[0].forfeit,true);
+  exitMatch(s,now);assert.equal(s.progress.points,15);
+  startMatch(s,'tournament');for(let i=0;i<3;i++)play(s,0,1,now);
+  assert.equal(s.progress.points,0);assert.equal(s.progress.rankLosses,2);
+  exitMatch(s,now);assert.equal(s.progress.rankLosses,2);
+  startMatch(s,'tournament');exitMatch(s,now);assert.equal(s.progress.points,0);
+  assert.equal(s.progress.rankLosses,3);assert.equal(s.progress.peak,30);assert.equal(rankInfo(250)[0],'Gold');
 });
 test('championship progression, save roundtrip and one final bonus',()=>{
   assert.equal(startMatch(fresh(now),'tournament'),false);
@@ -36,13 +44,15 @@ test('championship progression, save roundtrip and one final bonus',()=>{
     for(let i=0;i<3;i++)r=win(s);
     assert.ok(matchFinished(s.match));assert.equal(r.tournamentBonus,rival===3?500:0);
     assert.equal(r.rewards.tournament,rival===3?500:0);
+    assert.equal(r.rankDelta,rival===3?200:0);assert.equal(s.progress.points,rival===3?200:0);
     s=restore(JSON.parse(JSON.stringify(s)),now);
     assert.equal(nextTournament(s),rival<3);
   }
   assert.equal(s.progress.cups,1);assert.equal(s.progress.matchHistory.length,4);assert.throws(()=>win(s));
-  assert.equal(s.progress.points,0);
+  assert.equal(s.progress.points,200);assert.equal(s.progress.rankWins,1);assert.equal(s.progress.matchHistory[0].delta,200);
+  exitMatch(s);assert.equal(s.progress.points,200);
   startMatch(s,'tournament');for(let i=0;i<3;i++)play(s,0,1,now);
-  assert.equal(nextTournament(s),false);assert.equal(s.progress.cups,1);
+  assert.equal(nextTournament(s),false);assert.equal(s.progress.cups,1);assert.equal(s.progress.points,185);
 });
 test('profile unlocks, advanced statistics, legacy saves and JSON compatibility',()=>{
   const s=fresh(now);assert.equal(setProfile(s,'frame','nova'),false);

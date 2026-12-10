@@ -34,7 +34,7 @@ Unter **Einstellungen → Spielstand herunterladen** speicherst du Fortschritt, 
 ## v1.2 – Progression & Challenges
 
 - Drei Tagesmissionen (Runden, Siege, wechselnde Figur), lokaler Tageswechsel, automatische Auszahlung von Coins und XP. Training zählt nicht.
-- Lokale Ranglisten-Best-of-5 gegen freigeschaltete KI-Gegner: +25/+30/+35/+40 RP bei Sieg, −15 RP bei Niederlage oder Abbruch, Untergrenze 0. Bronze bis Legende; kein Online-Ranking.
+- Rangpunkte ausschließlich im Championship: 25/30/35/40 RP pro gewonnener Etappe werden vorgemerkt, 70 RP Finalbonus. Auszahlung der gesamten 200 RP erst beim vollständigen Turniersieg. Niederlage oder Abbruch verwirft vorgemerkte RP und kostet bis zu 15 RP (Untergrenze 0). Freies Spiel, Best-of-5 und Missionen geben keine RP. Bronze bis Legende; kein Online-Ranking.
 - Arena Championship: nach NOVA-Freischaltung vier Best-of-5 in Folge; ein verlorenes Match beendet den Lauf. 500 Coins + 250 XP je Turniersieg.
 - Spielername, kosmetische Avatare, Titel und Rahmen; Freischaltung über Siege, Missionen, Rang oder Turnier.
 - Gegner- und Figurenstatistiken ab v1.2, Matchhistorie der letzten 40. Alte Gesamtstatistiken bleiben unverändert.

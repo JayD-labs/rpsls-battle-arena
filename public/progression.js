@@ -2,6 +2,10 @@
 const MAX=1e10;
 const int=(x,max=MAX)=>Number.isFinite(x)?Math.max(0,Math.min(max,Math.floor(x))):0;
 export const RANKS=[['Bronze',0,'#cd9468'],['Silber',100,'#c0cbd9'],['Gold',250,'#f5ca62'],['Platin',500,'#81d7cb'],['Diamant',900,'#8bbdff'],['Legende',1500,'#ce9afc']];
+export const STAGE_RP=[25,30,35,40];
+export const CUP_BONUS_RP=70;
+export const CUP_RP=STAGE_RP.reduce((sum,n)=>sum+n,0)+CUP_BONUS_RP;
+export const CUP_LOSS_RP=15;
 export const rankInfo=points=>RANKS.findLast(r=>points>=r[1])||RANKS[0];
 export const localDay=(now=Date.now())=>{const d=new Date(now);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const dayIndex=day=>Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
@@ -31,8 +35,9 @@ export function recordRound(p,rival,figure,result,now){
 }
 export function recordMatch(p,m,rival,won,now,forfeit=false){
   const mode=m.mode||'casual';let delta=0;
-  if(mode==='ranked'){
-    const before=p.points;p.points=int(before+(won?25+5*rival:-15));delta=p.points-before;p.peak=Math.max(p.peak,p.points);
+  // Stage wins are provisional. Only the final stage credits RP.
+  if(mode==='tournament'&&(!won||rival===3)){
+    const before=p.points;p.points=int(before+(won?CUP_RP:-CUP_LOSS_RP));delta=p.points-before;p.peak=Math.max(p.peak,p.points);
     if(won)p.rankWins++;else p.rankLosses++;
   }
   p.matchHistory.unshift({mode,rival,won,player:m.player,bot:m.bot,draws:m.draws,at:now,delta,forfeit});
@@ -62,6 +67,6 @@ export function restoreProgress(s,raw,now){
   for(const [key,len] of [['rivalStats',4],['figureStats',5]])p[key]=Array.from({length:len},(_,i)=>{
     const r=raw[key]?.[i],wins=int(r?.wins),losses=int(r?.losses),draws=int(r?.draws);return {rounds:wins+losses+draws,wins,losses,draws};
   });
-  if(Array.isArray(raw.matchHistory))p.matchHistory=raw.matchHistory.filter(m=>m&&['casual','ranked','tournament'].includes(m.mode)&&Number.isInteger(m.rival)&&m.rival>=0&&m.rival<4&&typeof m.won==='boolean'&&Number.isFinite(m.at)).slice(0,40).map(m=>({mode:m.mode,rival:m.rival,won:m.won,player:int(m.player,3),bot:int(m.bot,3),draws:int(m.draws),at:m.at,delta:Number.isFinite(m.delta)?Math.max(-15,Math.min(40,Math.trunc(m.delta))):0,forfeit:m.forfeit===true}));
+  if(Array.isArray(raw.matchHistory))p.matchHistory=raw.matchHistory.filter(m=>m&&['casual','tournament'].includes(m.mode)&&Number.isInteger(m.rival)&&m.rival>=0&&m.rival<4&&typeof m.won==='boolean'&&Number.isFinite(m.at)).slice(0,40).map(m=>({mode:m.mode,rival:m.rival,won:m.won,player:int(m.player,3),bot:int(m.bot,3),draws:int(m.draws),at:m.at,delta:Number.isFinite(m.delta)?Math.max(-15,Math.min(CUP_RP,Math.trunc(m.delta))):0,forfeit:m.forfeit===true}));
   for(const k of ['name','avatar','title','frame'])if(typeof raw.profile?.[k]==='string')setProfile(s,k,raw.profile[k]);
 }

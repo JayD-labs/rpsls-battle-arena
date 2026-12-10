@@ -145,12 +145,13 @@ export function milestones(s) {
   return received;
 }
 export const matchFinished=m=>Boolean(m && (m.player>=3 || m.bot>=3));
+export const tournamentActive=s=>s.match?.mode==='tournament'&&(!matchFinished(s.match)||(s.match.player===3&&s.rival<3));
 export function exitMatch(s,now=Date.now()) {
-  if(s.match?.mode==='ranked'&&!matchFinished(s.match))recordMatch(s.progress,s.match,s.rival,false,now,true);
+  if(tournamentActive(s))recordMatch(s.progress,s.match,s.rival,false,now,true);
   s.match=null;
 }
 export function startMatch(s,mode='casual',rival=1,now=Date.now()) {
-  if(!['casual','ranked','tournament'].includes(mode))return false;
+  if(!['casual','tournament'].includes(mode))return false;
   if(mode==='casual')rival=1;
   if(mode==='tournament'){if(!unlocked(s,3))return false;rival=0;}
   if(!Number.isInteger(rival)||rival<0||rival>=RIVALS.length||!unlocked(s,rival))return false;
@@ -262,9 +263,9 @@ export function restore(raw,now=Date.now()) {
   s.rival=integer(raw.rival,3);
   if(!unlocked(s,s.rival)) s.rival=0;
   const m=raw.match;
-  if(m && unlocked(s,s.rival) && (m.mode==='ranked'||(m.mode==='tournament'&&unlocked(s,3))||(!m.mode&&s.rival===1)) && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
+  if(m && unlocked(s,s.rival) && ((m.mode==='tournament'&&unlocked(s,3))||(!m.mode&&s.rival===1)) && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
     m.player>=0 && m.player<=3 && m.bot>=0 && m.bot<=3 && !(m.player===3 && m.bot===3)){
-    s.match={player:m.player,bot:m.bot,draws:integer(m.draws),...(['ranked','tournament'].includes(m.mode)?{mode:m.mode}:{})};
+    s.match={player:m.player,bot:m.bot,draws:integer(m.draws),...(m.mode==='tournament'?{mode:m.mode}:{})};
   }
   restoreProgress(s,raw.progress,now);
   s.settings={sound:raw.settings.sound===true,motion:raw.settings.motion!==false,tutorial:raw.settings.tutorial===true,theme:integer(raw.settings.theme,s.up.cards),fx:integer(raw.settings.fx,s.up.fx)};
