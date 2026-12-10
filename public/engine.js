@@ -2,6 +2,10 @@ import {freshProgress,restoreProgress,recordRound,recordMatch,syncDaily,CUPS,cup
 import {FIGURES,RIVALS,outcome} from './game/rules.js';
 import {UPGRADES,offlineLimit,prestigeMultiplier} from './game/economy.js';
 import {uniform} from './game/rival-ai.js';
+import {freshRun,freshPrestige,restoreStatistics,recordRunRound} from './game/statistics.js';
+import {SAVE_VERSION,supportedSave} from './game/migrations.js';
+import {xpMultiplier} from './game/prestige-config.js';
+import {eligible,resetRun} from './game/prestige.js';
 export {FIGURES,RIVALS,outcome,reason} from './game/rules.js';
 export {UPGRADES,THEMES,EFFECTS,OFFLINE_LIMIT,offlineLimit,prestigeMultiplier,upgradeGain} from './game/economy.js';
 export {chooseRival} from './game/rival-ai.js';
@@ -31,14 +35,14 @@ export const ACHIEVEMENTS = [
 ];
 
 export function fresh(now=Date.now()) {
-  return {version:1,coins:0,earned:0,xp:0,wins:0,losses:0,draws:0,streak:0,bestStreak:0,
+  return {version:SAVE_VERSION,run:freshRun(RIVALS.length),lifetime:{highestLevel:1},prestigeData:freshPrestige(),coins:0,earned:0,xp:0,wins:0,losses:0,draws:0,streak:0,bestStreak:0,
     playtime:0,lastAt:now,reactorBuffer:0,trainingClock:0,trainingRounds:0,passiveEarned:0,rival:0,
     progress:freshProgress(now),match:null,rivalWins:RIVALS.map(()=>0),figureWins:[0,0,0,0,0], history:[], recent:[], achievements:[],
     up:Object.fromEntries(UPGRADES.map(u=>[u.id,0])),settings:{sound:false,motion:true,tutorial:false,theme:0,fx:0}};
 }
 export const rounds=s=>s.wins+s.losses+s.draws;
 export const rate=s=>rounds(s) ? Math.round(s.wins/rounds(s)*1000)/10 : 0;
-export const unlocked=(s,i)=>s.wins>=RIVALS[i].wins && levelInfo(s.xp).level>=RIVALS[i].level;
+export const unlocked=(s,i)=>Boolean(RIVALS[i]&&s.run.wins>=RIVALS[i].wins && levelInfo(s.xp).level>=RIVALS[i].level && s.progress.prestige>=(RIVALS[i].prestige??0));
 export const upgradeCount=s=>Object.values(s.up).reduce((a,b)=>a+b,0);
 export const production=s=>s.up.idle*2*(1+s.up.boost*.5)*prestigeMultiplier(s);
 export const cost=(u,n)=>Math.ceil(u.base*u.growth**n);
@@ -57,6 +61,7 @@ function reward(s,coins,xp) {
   const before=levelInfo(s.xp).level;
   s.xp=Math.min(LIMIT,s.xp+xp);
   const after=levelInfo(s.xp).level;
+  s.lifetime.highestLevel=Math.max(s.lifetime.highestLevel,after);
   if(after>before) credit(s,(after-before)*(18+4*(after+before+1)/2));
   return after-before;
 }
@@ -99,17 +104,19 @@ export function play(s,player,bot,now=Date.now()) {
   const rival=RIVALS[s.rival];
   const unlockedBefore=RIVALS.map((_,i)=>unlocked(s,i));
   let defeated=false;
+  recordRunRound(s,result);
   if(result===1){
     s.wins++; s.streak++; s.bestStreak=Math.max(s.streak,s.bestStreak); s.figureWins[player]++;
-    defeated=++s.rivalWins[s.rival]===rival.goal;
+    s.rivalWins[s.rival]++;
+    defeated=s.run.rivalWins[s.rival]===rival.goal;
   }else{
     if(result===0) s.draws++; else {s.losses++;s.streak=0;}
   }
   s.history=[...s.history.slice(-79),player];
   s.recent=[{player,bot,result,rival:s.rival,at:now},...s.recent.slice(0,199)];
-  const coins=Math.floor((result===1 ? 12+s.rival*5+Math.max(0,s.rival-3)*3 : result===0 ? 4 : 2)*(1+.2*s.up.coin)*prestigeMultiplier(s))
-    +(result===1 && s.streak>=2 ? Math.min(s.streak,8)*(1+2*s.up.streak) : 0);
-  const xp=Math.floor((result===1 ? 15+s.rival*4 : result===0 ? 8 : 5)*(1+.18*s.up.xp));
+  const coins=Math.floor(((result===1 ? 12+s.rival*5+Math.max(0,s.rival-3)*3 : result===0 ? 4 : 2)*(1+.2*s.up.coin)
+    +(result===1 && s.streak>=2 ? Math.min(s.streak,8)*(1+2*s.up.streak) : 0))*prestigeMultiplier(s));
+  const xp=Math.floor((result===1 ? 15+s.rival*4 : result===0 ? 8 : 5)*(1+.18*s.up.xp)*xpMultiplier(s.progress.prestige));
   const rivalBonus=defeated?30+s.rival*35:0;
   const completedTasks=recordRound(s.progress,s.rival,player,result,now);
   let rankDelta=0,tournamentBonus=0;
@@ -119,7 +126,7 @@ export function play(s,player,bot,now=Date.now()) {
     else s.match.draws=Math.min(LIMIT,s.match.draws+1);
     if(matchFinished(s.match)){
       rankDelta=recordMatch(s.progress,s.match,s.rival,s.match.player===3,now);
-      if(s.match.mode==='tournament'&&cupFinal(s.match,s.rival)&&s.match.player===3)tournamentBonus=cupFor(s.match).coins;
+      if(s.match.mode==='tournament'&&cupFinal(s.match,s.rival)&&s.match.player===3){tournamentBonus=cupFor(s.match).coins;s.run.cups++;}
     }
   }
   const missionBonus=completedTasks.reduce((sum,t)=>sum+t.coins,0);
@@ -180,7 +187,7 @@ export function advance(s,now,active=false,rng=Math.random) {
   s.passiveEarned+=passive; credit(s,passive);
   let trained=0;
   if(foreground){
-    s.playtime+=elapsed;
+    s.playtime+=elapsed;s.run.playtime+=elapsed;
     if(s.up.training){
       const seconds=trainingSeconds(s);
       s.trainingClock+=elapsed;
@@ -188,7 +195,7 @@ export function advance(s,now,active=false,rng=Math.random) {
         s.trainingClock-=seconds;
         const result=outcome(uniform(rng),uniform(rng));
         s.trainingRounds++; trained++;
-        reward(s,result===1?6:result===0?3:2,result===1?4:2);
+        reward(s,Math.floor((result===1?6:result===0?3:2)*prestigeMultiplier(s)),Math.floor((result===1?4:2)*xpMultiplier(s.progress.prestige)));
       }
     }
   }
@@ -196,7 +203,7 @@ export function advance(s,now,active=false,rng=Math.random) {
 }
 const integer=(value,max=LIMIT)=>Number.isFinite(value)?Math.min(max,Math.max(0,Math.floor(value))):0;
 export function restore(raw,now=Date.now()) {
-  if(!raw || Array.isArray(raw) || raw.version!==1 || !raw.up || typeof raw.up!=='object' || Array.isArray(raw.up) || !raw.settings || typeof raw.settings!=='object' || Array.isArray(raw.settings)) throw new Error('Das Dateiformat passt nicht zu diesem Spiel.');
+  if(!raw || Array.isArray(raw) || !supportedSave(raw) || !raw.up || typeof raw.up!=='object' || Array.isArray(raw.up) || !raw.settings || typeof raw.settings!=='object' || Array.isArray(raw.settings)) throw new Error('Das Dateiformat passt nicht zu diesem Spiel.');
   const s=fresh(now);
   for(const field of ['coins','earned','xp','wins','losses','draws','streak','bestStreak','trainingRounds','passiveEarned']) s[field]=integer(raw[field]);
   s.earned=Math.max(s.earned,s.coins);
@@ -216,6 +223,10 @@ export function restore(raw,now=Date.now()) {
   s.figureWins=boundedWins(s.figureWins.map((_,i)=>raw.figureWins?.[i]));
   for(const u of UPGRADES) s.up[u.id]=integer(raw.up[u.id],u.max);
   if(!s.up.idle){s.up.boost=0;s.up.offline=0;}
+  restoreStatistics(s,raw,levelInfo(s.xp).level);
+  restoreProgress(s,raw.progress,now);
+  s.run.cups=Math.min(s.run.cups,s.progress.cups);
+  s.prestigeData.history=s.prestigeData.history.filter(row=>row.stage<=s.progress.prestige);
   s.rival=Number.isInteger(raw.rival)&&raw.rival>=0&&raw.rival<RIVALS.length?raw.rival:0;
   if(!unlocked(s,s.rival)) s.rival=0;
   const m=raw.match;
@@ -223,16 +234,11 @@ export function restore(raw,now=Date.now()) {
     m.player>=0 && m.player<=3 && m.bot>=0 && m.bot<=3 && !(m.player===3 && m.bot===3)){
     s.match={player:m.player,bot:m.bot,draws:integer(m.draws),...(m.mode==='tournament'?{mode:m.mode,...(m.cup?{cup:m.cup}:{})}:{})};
   }
-  restoreProgress(s,raw.progress,now);
   s.settings={sound:raw.settings.sound===true,motion:raw.settings.motion!==false,tutorial:raw.settings.tutorial===true,theme:integer(raw.settings.theme,s.up.cards),fx:integer(raw.settings.fx,s.up.fx)};
   return s;
 }
 
-export const canPrestige=s=>levelInfo(s.xp).level>=25&&s.progress.prestige<100&&s.coins>=10000*(s.progress.prestige+1)&&!tournamentActive(s);
-// Prestige resets only economy; never deletes XP, statistics, rivals, rank or cosmetics.
+export const canPrestige=s=>eligible(s,levelInfo(s.xp).level,RIVALS);
 export function prestige(s,now=Date.now()){
-  if(!canPrestige(s))return false;
-  s.coins=0;for(const u of UPGRADES)if(!['cards','fx'].includes(u.id))s.up[u.id]=0;
-  s.reactorBuffer=0;s.trainingClock=0;s.lastAt=now;s.progress.prestige++;
-  return true;
+  return resetRun(s,now,levelInfo(s.xp).level,RIVALS,UPGRADES);
 }

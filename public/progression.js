@@ -1,5 +1,6 @@
 // Local progression, no backend.
 import {RIVALS} from './game/rules.js';
+import {MAX_PRESTIGE} from './game/prestige-config.js';
 const MAX=1e10;
 const int=(x,max=MAX)=>Number.isFinite(x)?Math.max(0,Math.min(max,Math.floor(x))):0;
 export const RANKS=[['Bronze',0,'#cd9468'],['Silber',100,'#c0cbd9'],['Gold',250,'#f5ca62'],['Platin',500,'#81d7cb'],['Diamant',900,'#8bbdff'],['Legende',1500,'#ce9afc']];
@@ -79,7 +80,7 @@ export function restoreProgress(s,raw,now){
   const p=freshProgress(now);s.progress=p;
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return;
   for(const k of ['dailyCompleted','weeklyCompleted','prestige','points','peak','rankWins','rankLosses','cups'])p[k]=int(raw[k]);
-  p.peak=Math.max(p.peak,p.points);p.prestige=Math.min(100,p.prestige);
+  p.peak=Math.max(p.peak,p.points);p.prestige=Math.min(MAX_PRESTIGE,p.prestige);
   if(raw.weekly?.week===weekKey(now)){const w=raw.weekly;p.weekly={week:w.week,counts:WEEKLY_TASKS.map((t,i)=>int(w.counts?.[i],t.goal)),figures:Array.isArray(w.figures)?[...new Set(w.figures.filter(i=>Number.isInteger(i)&&i>=0&&i<5))]:[]};p.weekly.counts[2]=p.weekly.figures.length;}
   const day=raw.daily?.day;
   if(typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(dayIndex(day))&&day>=p.daily.day&&day<=localDay(now)){

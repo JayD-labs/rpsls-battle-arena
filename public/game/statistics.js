@@ -1,0 +1,27 @@
+// Canonical lifetime counters retain their v1 field names for compatibility.
+export const freshRun=(count)=>({wins:0,losses:0,draws:0,playtime:0,rivalWins:Array(count).fill(0),cups:0});
+export const freshPrestige=()=>({history:[],fastestSeconds:null,firstAt:null,lastAt:null});
+const finite=(v,max=1e10)=>Number.isFinite(v)?Math.max(0,Math.min(max,v)):0;
+const int=(v,max=1e10)=>Math.floor(finite(v,max));
+export function restoreStatistics(s,raw,level){
+  const legacy=raw.version===1, source=legacy?raw:raw.run??{};
+  s.run=freshRun(s.rivalWins.length);
+  for(const key of ['wins','losses','draws'])s.run[key]=int(source[key],s[key]);
+  s.run.playtime=finite(source.playtime,s.playtime);
+  let left=s.run.wins;
+  s.run.rivalWins=s.rivalWins.map((total,i)=>{const n=int(source.rivalWins?.[i],Math.min(total,left));left-=n;return n;});
+  s.run.cups=int(legacy?raw.progress?.cups:source.cups);
+  s.lifetime={highestLevel:Math.max(level,int(raw.lifetime?.highestLevel))};
+  const data=raw.prestigeData;
+  s.prestigeData=freshPrestige();
+  if(!legacy&&data&&typeof data==='object'){
+    const seen=new Set();
+    s.prestigeData.history=(Array.isArray(data.history)?data.history:[]).filter(row=>row&&Number.isInteger(row.stage)&&row.stage>0&&row.stage<=10000&&Number.isFinite(row.at)&&row.at>=0&&!seen.has(row.stage)&&(seen.add(row.stage),true)).sort((a,b)=>a.stage-b.stage).slice(-10000).map(row=>({stage:row.stage,at:row.at,seconds:finite(row.seconds),wins:int(row.wins),level:int(row.level),coins:int(row.coins)}));
+    for(const key of ['firstAt','lastAt','fastestSeconds'])if(Number.isFinite(data[key])&&data[key]>=0)s.prestigeData[key]=data[key];
+  }
+}
+export function recordRunRound(s,result){
+  const key=result===1?'wins':result===-1?'losses':'draws';
+  s.run[key]++;
+  if(result===1)s.run.rivalWins[s.rival]++;
+}
