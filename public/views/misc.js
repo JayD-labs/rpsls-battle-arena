@@ -3,12 +3,14 @@ import {FIGURES,RIVALS,ACHIEVEMENTS,THEMES,EFFECTS,rounds,rate,unlocked,levelInf
 import {num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass,heading} from '../game/ui.js';
 import {table} from './stats.js';
 export function renderAchievements(s){
+  const sections=[['Arena',new Set(['trophy','flame','shield','stack'])],['Wirtschaft & Fortschritt',new Set(['coin','bolt','reactor'])],['Missionen & Sammlung',new Set(['target','spark'])]];
+  const cards=(entries)=>'<div class="grid cards">'+entries.map(([id,name,condition,reward,,glyph])=>{
+    const got=s.achievements.includes(id);
+    return '<article class="glass item achievement '+(got?'earned':'')+'"><div class="item-top"><span class="badge-glyph hue-'+glyph+' achievement-badge">'+icon(glyph)+'</span><span class="tag">'+icon(got?'check':'lock')+(got?' Erreicht':' Offen')+'</span></div><h3>'+name+'</h3><p>'+condition+'</p><div class="coin-copy">'+icon('coin')+' '+num(reward)+' Coins</div></article>';
+  }).join('')+'</div>';
   return heading('Erfolge',s.achievements.length+' von '+ACHIEVEMENTS.length+' Abzeichen freigeschaltet.')
     +'<section class="glass achievement-progress">'+icon('medal')+progress(s.achievements.length,ACHIEVEMENTS.length,'Freigeschaltete Erfolge')+'<strong>'+s.achievements.length+' / '+ACHIEVEMENTS.length+'</strong></section>'
-    +'<div class="grid cards">'+ACHIEVEMENTS.map(([id,name,condition,reward,,glyph],i)=>{
-      const got=s.achievements.includes(id);
-      return '<article class="glass item achievement '+(got?'earned':'')+'"><div class="item-top"><span class="badge-glyph hue-'+glyph+' achievement-badge" style="--hue:'+((i*37+130)%360)+'">'+icon(glyph)+'</span><span class="tag">'+icon(got?'check':'lock')+(got?' Erreicht':' Offen')+'</span></div><h2>'+name+'</h2><p>'+condition+'</p><div class="coin-copy">'+icon('coin')+' '+num(reward)+' Coins</div></article>';
-    }).join('')+'</div>';
+    +sections.map(([label,icons])=>{const entries=ACHIEVEMENTS.filter(a=>icons.has(a[5])).sort((a,b)=>Number(s.achievements.includes(b[0]))-Number(s.achievements.includes(a[0])));const done=entries.filter(a=>s.achievements.includes(a[0])).length;return '<section class="shop-group"><h2>'+label+' · '+done+'/'+entries.length+'</h2>'+progress(done,entries.length,label)+cards(entries)+'</section>';}).join('');
 }
 export function renderRules(){
   const rules=FIGURES.flatMap((f,i)=>Object.entries(f.beats).map(([loser,rule])=>'<div class="glass rule" style="--fig:'+f.color+'">'+smallArt(i)+'<span><strong>'+f.name+'</strong> '+rule+'.</span>'+smallArt(Number(loser))+'</div>'));
