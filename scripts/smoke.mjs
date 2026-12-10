@@ -106,7 +106,7 @@ try{
   await page.goto(url+'#arena');
   const bulkContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
   const bulkPage=await bulkContext.newPage();
-  const bulkSave=fresh();bulkSave.coins=2282;bulkSave.up.coin=3;bulkSave.settings.tutorial=true;
+  const bulkSave=fresh();bulkSave.coins=2282;bulkSave.earned=2282;bulkSave.achievements=['up1','c1000'];bulkSave.up.coin=3;bulkSave.settings.tutorial=true;
   await bulkPage.addInitScript(s=>{if(!localStorage.getItem('rpsls-arena-v1'))localStorage.setItem('rpsls-arena-v1',JSON.stringify(s));},bulkSave);
   await bulkPage.goto(url+'#upgrades');
   await bulkPage.locator('[data-action="buy-quantity"][data-id="5"]').click();
