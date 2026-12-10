@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,restore,play,advance,chooseRival,RIVALS,offlineLimit,canPrestige,prestige,startMatch,nextTournament,exitMatch,production,levelInfo} from '../public/engine.js';
+import {fresh,restore,play,advance,chooseRival,outcome,RIVALS,offlineLimit,canPrestige,prestige,startMatch,nextTournament,exitMatch,production,levelInfo} from '../public/engine.js';
 import {WEEKLY_TASKS,weekKey,CUPS} from '../public/progression.js';
 const now=new Date(2026,11,7,12).getTime();
 const win=(s,p=0)=>play(s,p,[2,0,1,2,0][p],now);
@@ -50,3 +50,11 @@ test('legacy v1.2.1 shape restores without losing existing data',()=>{
 });
 
 test('imported conflicting lifetime totals are bounded',()=>{const s=fresh(now);s.wins=4;s.rivalWins=[4,4,4,4];s.figureWins=[4,4,4,4,4];s.progress.rivalStats[0].wins=40;s.progress.rivalStats[1].wins=50;const r=restore(s,now);assert.equal(r.rivalWins.reduce((a,b)=>a+b,0),4);assert.equal(r.figureWins.reduce((a,b)=>a+b,0),4);assert.equal(r.progress.rivalStats.reduce((a,b)=>a+b.wins,0),4);assert.throws(()=>restore({...s,settings:[]},now));});
+
+test('repeating a single move is punished by all adaptive rivals',()=>{
+  let seed=9034;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32;};
+  for(let tier=1;tier<RIVALS.length;tier++){let wins=0,losses=0;const history=[];
+    for(let i=0;i<1000;i++){const bot=chooseRival(tier,history,rng);const result=outcome(0,bot);if(result===1)wins++;if(result===-1)losses++;history.push(0);if(history.length>80)history.shift();}
+    assert.ok(losses>wins*2,RIVALS[tier].name+' must counter repetitive play: '+wins+' / '+losses);
+  }
+});
