@@ -1,5 +1,5 @@
 import {dailyTasks,rankInfo,RANKS,COSMETICS,setProfile,STAGE_RP,CUP_RP,CUP_BONUS_RP,CUP_LOSS_RP} from './progression.js';
-import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,trainingSeconds,chooseRival,reason,play,buy,advance,startMatch,matchFinished,exitMatch,nextTournament,tournamentActive} from './engine.js';
+import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,purchasePlan,trainingSeconds,chooseRival,reason,play,buy,advance,startMatch,matchFinished,exitMatch,nextTournament,tournamentActive} from './engine.js';
 
 import {$,num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass} from './game/ui.js';
 import {playSound,unlockSound} from './game/sound.js';
@@ -11,7 +11,7 @@ const pages={
 let initial;
 try{initial=readSave(localStorage);}catch{initial={state:fresh(),raw:'',blocked:true,warning:'Lokaler Speicher ist nicht verfügbar.'};}
 let s=initial.state, stored=initial.raw, storageBlocked=initial.blocked, storageWarning=initial.warning, storageOK=!initial.blocked;
-let page='', locked=false;
+let page='', locked=false, buyQuantity=1;
 let last=null, stage='ready', pending=chooseRival(s.rival,s.history), showTutorial=!s.settings.tutorial;
 let toastTimer, lastPersist=0, focusOnRoute=false;
 const startBonus=advance(s,Date.now()).passive;
@@ -123,7 +123,7 @@ function matchControls(){
   const modes=[['free','Freies Spiel','match-exit',true],['casual','Best-of-5','match-start',available],['tournament','Championship','cup-start',cupAvailable]];
   const selector='<div class="mode-switch" role="group" aria-label="Spielmodus">'+modes.map(([id,label,action,open])=>button(label,action,{class:'mode-option'+(mode===id?' selected':''),data:attr('aria-pressed',String(mode===id)),disabled:locked||!open||mode===id})).join('')+'</div>';
   const locks=[!available?'Best-of-5: Level 3 · 5 Siege':'',!cupAvailable?'Championship: Level 10 · 25 Siege':''].filter(Boolean);
-  let status=mode==='free'?'Wähle einen Gegner und spiele einzelne Runden.':mode==='casual'?'VEX · Drei Siege entscheiden. Remis zählen nicht.':m.bot===3?'Turnier verloren · vorgemerkte RP verfallen':m.player===3&&s.rival===3?'Championship gewonnen! · +'+CUP_RP+' RP':STAGE_RP.slice(0,s.rival+(m.player===3?1:0)).reduce((sum,n)=>sum+n,0)+' RP vorgemerkt · Auszahlung erst nach Gesamtsieg';
+  let status=mode==='free'?'Wähle einen Gegner und spiele einzelne Runden.':mode==='casual'?RIVALS[s.rival].name+' · Drei Siege entscheiden. Remis zählen nicht.':m.bot===3?'Turnier verloren · vorgemerkte RP verfallen':m.player===3&&s.rival===3?'Championship gewonnen! · +'+CUP_RP+' RP':STAGE_RP.slice(0,s.rival+(m.player===3?1:0)).reduce((sum,n)=>sum+n,0)+' RP vorgemerkt · Auszahlung erst nach Gesamtsieg';
   let actions='';
   if(m&&matchFinished(m)){
     if(mode==='tournament'&&m.player===3&&s.rival<3)actions=button('Nächster Gegner','tournament-next',{class:'accent',disabled:locked});
@@ -144,14 +144,15 @@ function renderShop(){
   const groups=[['Arena',['coin','xp','streak']],['Reaktor',['idle','boost']],['Training',['training']],['Kosmetik',['cards','fx']]];
   const card=u=>{
     const level=s.up[u.id], complete=level===u.max, blocked=u.requires&&!s.up[u.requires], price=cost(u,level);
-    const cosmetic=['cards','fx'].includes(u.id);
+    const cosmetic=['cards','fx'].includes(u.id), plan=purchasePlan(s,u.id,cosmetic?1:buyQuantity);
     const note=u.id==='training'?'Training zählt separat und läuft bei sichtbarem Spiel.':u.id==='streak'?'Wirkung bis zur achten Runde einer Serie.':cosmetic?'Kauf rüstet die Variante direkt aus.':'';
     return '<article class="glass item" data-upgrade="'+u.id+'"><div class="item-top"><span class="badge-glyph hue-'+u.icon+'">'+icon(u.icon)+'</span><span class="tag">Stufe '+level+' / '+u.max+'</span></div><h3>'+u.name+'</h3>'+progress(level,u.max,u.name+' Stufe')+'<p>Aktuell <strong>'+u.effect(level)+'</strong></p><p>'+(complete?'Maximalstufe erreicht':'Nächste Stufe <strong>'+u.effect(level+1)+'</strong>')+'</p>'+(note?'<p class="support">'+note+'</p>':'')
-      +button(complete?'Ausgebaut':blocked?icon('lock')+' Reaktor benötigt':icon('coin')+' '+num(price)+(cosmetic?' · Kaufen':' · Verbessern'),'buy',{class:'accent full',data:attr('data-id',u.id),disabled:complete||Boolean(blocked)||price>s.coins})
+      +button(complete?'Ausgebaut':blocked?icon('lock')+' Reaktor benötigt':icon('coin')+' '+num(plan.total||price)+(cosmetic?' · Kaufen':' · +'+(plan.count||1)+' Stufe(n)'),'buy',{class:'accent full',data:attr('data-id',u.id),disabled:complete||Boolean(blocked)||!plan.count})
       +'<small data-shortfall>'+(!complete&&!blocked&&price>s.coins?'Es fehlen '+num(price-s.coins)+' Coins.':'')+'</small></article>';
   };
   return heading('Upgrades','Setze deine Battle Coins für dauerhaften Fortschritt ein.')
     +'<section class="glass economy"><div><span>'+icon('coin')+' Reaktorleistung</span><strong>'+num(production(s))+' <small>Coins / Min.</small></strong></div><div><span>'+icon('target')+' Auto-Training</span><strong>'+(s.up.training?trainingSeconds(s)+' Sek.':'Inaktiv')+'</strong></div><div><span>'+icon('clock')+' Offline-Guthaben</span><strong>Bis zu '+OFFLINE_LIMIT/3600+' Std.</strong></div></section>'
+    +'<div class="buy-quantity" role="group" aria-label="Kaufmenge">'+[1,5,100].map(n=>button(n===100?'Maximum':'×'+n,'buy-quantity',{class:buyQuantity===n?'accent':'subtle',data:attr('data-id',n)+' '+attr('aria-pressed',String(buyQuantity===n))})).join('')+'</div>'
     +groups.map(([name,ids])=>'<section class="shop-group"><h2>'+name+'</h2><div class="grid cards shop-grid">'+ids.map(id=>card(UPGRADES.find(u=>u.id===id))).join('')+'</div></section>').join('');
 }
 function updateShopAffordability(){
@@ -159,7 +160,10 @@ function updateShopAffordability(){
     const card=$('[data-upgrade="'+u.id+'"]');if(!card)continue;
     const level=s.up[u.id], price=cost(u,level), complete=level===u.max, blocked=u.requires&&!s.up[u.requires];
     const control=$('[data-action="buy"]',card), shortfall=$('[data-shortfall]',card);
-    control.disabled=complete||Boolean(blocked)||price>s.coins;
+    const cosmetic=['cards','fx'].includes(u.id),plan=purchasePlan(s,u.id,cosmetic?1:buyQuantity);
+    control.disabled=complete||Boolean(blocked)||!plan.count;
+    const label=complete?'Ausgebaut':blocked?icon('lock')+' Reaktor benötigt':icon('coin')+' '+num(plan.total||price)+(cosmetic?' · Kaufen':' · +'+(plan.count||1)+' Stufe(n)');
+    if(control.innerHTML!==label)control.innerHTML=label;
     const value=!complete&&!blocked&&price>s.coins?'Es fehlen '+num(price-s.coins)+' Coins.':'';
     if(shortfall.textContent!==value)shortfall.textContent=value;
   }
@@ -388,7 +392,7 @@ async function action(name,control) {
     const run=()=>{
       updateFromStorage();
       const pointsBefore=s.progress.points;
-      if(name==='match-start'&&!startMatch(s))return announce('VEX ist noch nicht freigeschaltet.');
+      if(name==='match-start'&&!startMatch(s,'casual',s.rival))return announce('VEX ist noch nicht freigeschaltet.');
       if(name==='cup-start'&&!startMatch(s,'tournament'))return announce('NOVA ist noch nicht freigeschaltet.');
       if(name==='tournament-next'&&!nextTournament(s))return;
       if(name==='match-replay'&&!startMatch(s,s.match?.mode||'casual',s.rival))return;
@@ -418,11 +422,12 @@ async function action(name,control) {
     requestAnimationFrame(()=>$('.tutorial')?.scrollIntoView({block:'nearest'}));
     return;
   }
+  if(name==='buy-quantity'){buyQuantity=Number(control.dataset.id);renderView();return;}
   if(name==='buy'){
     updateFromStorage();
     advance(s,Date.now(),!document.hidden);
-    const paid=buy(s,control.dataset.id);
-    if(paid){persist();announce('Upgrade gekauft'+(paid.achievements.length?' · '+paid.achievements.join(' · '):''));}
+    const id=control.dataset.id,paid=buy(s,id,['cards','fx'].includes(id)?1:buyQuantity);
+    if(paid){persist();announce(paid.count+' Upgrade-Stufe(n) gekauft'+(paid.achievements.length?' · '+paid.achievements.join(' · '):''));}
     else announce('Dieses Upgrade ist derzeit nicht verfügbar.');
     renderView();return;
   }
