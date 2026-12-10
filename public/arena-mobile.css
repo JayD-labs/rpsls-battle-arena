@@ -39,7 +39,7 @@
   .hud small{font-size:.61rem}
   .hud-lvl progress{margin-top:5px}
   .icon-button{width:44px;min-height:44px;flex:none}
-  .wrap{padding-top:12px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .wrap{padding-top:12px}
   #nav{position:fixed;z-index:6;left:0;right:0;bottom:0;margin:0;padding:5px max(8px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));border:0;border-top:1px solid #344655;border-radius:16px 16px 0 0;background:#101a27f5;box-shadow:0 -8px 26px #05091080;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
   #nav a{min-height:52px;font-size:.72rem;gap:4px;padding:5px 0}
   #nav a .icon{width:21px;height:21px}
@@ -54,7 +54,6 @@
   .arena-layout{grid-template-columns:minmax(0,1fr);gap:7px}
   .arena-main,.rival-side,.score-side{grid-column:1;grid-row:auto}
   .arena-board{display:block;padding:0;overflow:visible}
-  #choices{order:initial}
   .match-controls{margin-bottom:7px}
   .mode-switch .mode-option{font-size:.76rem}
   .mode-status small,.mode-locks{font-size:.68rem}
@@ -62,7 +61,6 @@
   .duel-top{padding:10px 9px;font-size:.67rem}
   .fighters{padding:1px 5% 3px;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr)}
   .plinth{width:min(100%,116px);margin:2px 0}
-  .battle-message{min-height:64px;padding:6px 8px 9px}
   .battle-message p{font-size:.79rem}
   .match-score{padding:0 5px 4px;font-size:.73rem}
   .choice-title{margin:9px 0 5px}
