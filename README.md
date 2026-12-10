@@ -50,3 +50,13 @@ Unter **Einstellungen → Spielstand herunterladen** speicherst du Fortschritt, 
 - Keine Änderung an Engine, Progression, Belohnungen, Speicher-Key oder JSON-Schema. Weiterhin statisch ohne Backend.
 - Qualitätssicherung: `npm test`, `npm run build` und `node scripts/smoke.mjs` (Playwright/Chromium wie in Arena CI). Der Browser-Smoke prüft 320–1280 px, Spielmodi, Turnierfortschritt/Abbruch, Profil, Export/Import und Navigation.
 - Merge nach erfolgreicher CI und ausdrücklicher Freigabe.
+
+## V1.3 – Entwicklungsstand (noch nicht veröffentlicht)
+
+- Vollständige Roadmap: [72 Arbeitspunkte](docs/v1.3-backlog.md).
+- `public/game/`: Regeln, Gegner-KI, Upgrade-Konfiguration, DOM-Helfer, Sound, Spielstand und Tab-Sperre. `public/views/`: Shop und Gegneransicht. `engine.js` bleibt die kompatible öffentliche Spiel-API.
+- CSS-Einstieg `arena.css` lädt Basis, Progression, Mobile und V1.3-Erweiterungen in unveränderter Reihenfolge.
+- Der lokale Key und das JSON-Schema bleiben unverändert. Eine vorherige gültige Momentaufnahme wird unter `rpsls-arena-v1-backup` gespeichert. Bei beschädigtem Hauptspielstand wird automatisches Speichern pausiert; über Einstellungen kann eine Sicherung wiederhergestellt werden. Beim expliziten Ersetzen wird der beschädigte Rohstand separat aufbewahrt. Backup und Export sind lokal, kein Cloud-Schutz.
+- Importe und Wiederherstellungen starten Offline-Ertrag ab dem Importzeitpunkt; rückwirkende Erträge werden nicht mehrfach gutgeschrieben. Moderne Browser verwenden Web Locks für einen aktiven Schreiber pro Origin. Ältere Browser nutzen eine optimistische Konfliktprüfung, keine atomare Sperre.
+- Mehrfachkäufe (×1, ×5, maximal bezahlbar) und Best-of-5 gegen ausgewählte freigeschaltete Gegner. Kosmetik bleibt Einzelkauf. Best-of-5 wird weiterhin bei Level 3 und 5 Arena-Siegen freigeschaltet.
+- Keine Veröffentlichung aus diesem Entwicklungsbranch; erst nach vollständiger Abnahme und ausdrücklicher Freigabe.
