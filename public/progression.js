@@ -77,7 +77,7 @@ export function setProfile(s,key,value){
 }
 export function restoreProgress(s,raw,now){
   const p=freshProgress(now);s.progress=p;
-  if(!raw||typeof raw!=='object')return;
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return;
   for(const k of ['dailyCompleted','weeklyCompleted','prestige','points','peak','rankWins','rankLosses','cups'])p[k]=int(raw[k]);
   p.peak=Math.max(p.peak,p.points);p.prestige=Math.min(100,p.prestige);
   if(raw.weekly?.week===weekKey(now)){const w=raw.weekly;p.weekly={week:w.week,counts:WEEKLY_TASKS.map((t,i)=>int(w.counts?.[i],t.goal)),figures:Array.isArray(w.figures)?[...new Set(w.figures.filter(i=>Number.isInteger(i)&&i>=0&&i<5))]:[]};p.weekly.counts[2]=p.weekly.figures.length;}
@@ -85,9 +85,13 @@ export function restoreProgress(s,raw,now){
   if(typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(dayIndex(day))&&day>=p.daily.day&&day<=localDay(now)){
     p.daily={day,counts:dailyTasks(day).map((task,i)=>int(raw.daily.counts?.[i],task.goal))};
   }
-  for(const [key,len] of [['rivalStats',RIVALS.length],['figureStats',5]])p[key]=Array.from({length:len},(_,i)=>{
-    const r=raw[key]?.[i],wins=int(r?.wins),losses=int(r?.losses),draws=int(r?.draws);return {rounds:wins+losses+draws,wins,losses,draws};
-  });
+  for(const [key,len] of [['rivalStats',RIVALS.length],['figureStats',5]]){
+    const left={wins:s.wins,losses:s.losses,draws:s.draws};
+    p[key]=Array.from({length:len},(_,i)=>{
+      const r=raw[key]?.[i];const values={};for(const field of ['wins','losses','draws']){values[field]=int(r?.[field],left[field]);left[field]-=values[field];}
+      return {rounds:values.wins+values.losses+values.draws,...values};
+    });
+  }
   if(Array.isArray(raw.matchHistory))p.matchHistory=raw.matchHistory.filter(m=>m&&['casual','tournament'].includes(m.mode)&&Number.isInteger(m.rival)&&m.rival>=0&&m.rival<RIVALS.length&&typeof m.won==='boolean'&&Number.isFinite(m.at)).slice(0,40).map(m=>({mode:m.mode,rival:m.rival,won:m.won,player:int(m.player,3),bot:int(m.bot,3),draws:int(m.draws),at:m.at,delta:Number.isFinite(m.delta)?Math.max(-15,Math.min(400,Math.trunc(m.delta))):0,forfeit:m.forfeit===true,...(Object.hasOwn(CUPS,m.cup)?{cup:m.cup}:{})}));
   for(const k of ['name','avatar','title','frame'])if(typeof raw.profile?.[k]==='string')setProfile(s,k,raw.profile[k]);
 }
