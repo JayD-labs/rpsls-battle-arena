@@ -1,0 +1,93 @@
+.save-warning{margin:8px auto;padding:10px 14px;width:min(calc(100% - 20px),1450px);background:#382a1b;border:1px solid #d5a35b;color:#ffe0a6;border-radius:10px;font-size:.86rem}
+.save-warning[hidden]{display:none}
+.hud-lvl .xp-copy{font-size:.64rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duel-progress{display:grid;gap:4px;padding:0 12px 10px}
+.duel-progress .progress-label{margin:0}
+.duel-progress progress{height:5px}
+.shop-group{margin-block:14px}
+.shop-group h2{margin-bottom:8px}
+.shop-grid .item-top{margin-bottom:4px}
+.shop-grid .item h3{margin:4px 0;font-size:1.05rem}
+.shop-grid .item p{margin-block:4px}
+.shop-grid .item .support{font-size:.77rem}
+.shop-grid .item .button{margin-top:8px}
+.shop-grid .item progress{height:5px;margin:6px 0}
+@media(max-width:700px){
+ .top-inner{min-height:54px}
+ .mode-status small{font-size:.72rem}
+ .duel .plinth{width:min(100%,95px)}
+ .shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .shop-grid .item{padding:9px;min-width:0}
+ .shop-grid .item-top{gap:4px;flex-wrap:wrap}
+ .shop-grid .badge-glyph{width:32px;height:32px}
+ .shop-grid .tag{font-size:.65rem}
+ .shop-grid .item h3{overflow-wrap:anywhere;font-size:.92rem}
+ .shop-grid .item p{font-size:.79rem;overflow-wrap:anywhere}
+ .shop-grid .button{white-space:normal;overflow-wrap:anywhere;font-size:.76rem}
+ .opponents{grid-template-columns:minmax(0,1fr)}
+ .opponent-show{min-height:100px}
+ .opponent-show img{width:90px;height:auto}
+ .opponent .item{padding:12px}
+ .opponent[data-active=true]{border-color:#75e8cc}
+}
+@media(max-width:360px){.shop-grid{grid-template-columns:minmax(0,1fr)}}
+
+.buy-quantity{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.buy-quantity .button{flex:1;min-width:0}
+.duel-progress .progress-label{font-size:.77rem;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){.hud-lvl .xp-copy{font-size:.58rem}}
+
+/* Compact v1.3 component styles */
+.weekly-mission{padding:10px;border:1px solid #334455;border-radius:10px}
+.weekly-mission small,.upgrade-gain{color:#9df2de;font-size:.78rem}
+.trend-row{display:grid;grid-template-columns:65px minmax(0,1fr) 64px;gap:8px;align-items:center;margin:10px 0;font-size:.8rem}
+.trend-row strong{text-align:right;font-variant-numeric:tabular-nums}
+.more-section h2{font-size:.92rem;color:#a6c2c8;margin:8px 0}
+.more-link{min-height:48px}
+.more-link span:last-child{margin-left:auto;color:#9eb4c3}
+.prestige-card{border-color:#6b9b8c;background:linear-gradient(135deg,#203b36,#172331)}
+.cosmetic-preview{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px;border:1px solid #5b7788;border-radius:10px;text-align:center;align-items:center;background:linear-gradient(145deg,#293b50,#101824)}
+.cosmetic-preview img{width:min(100%,55px);height:auto;margin:auto}
+.cosmetic-preview span{grid-column:1/-1;font-size:.72rem}
+.cosmetic-preview[data-preview="1"]{background:linear-gradient(145deg,#2c437c,#172236);border-color:#8ebcff}
+.cosmetic-preview[data-preview="2"]{background:linear-gradient(145deg,#704b34,#30232e);border-color:#eaaa70}
+.cosmetic-preview[data-preview="3"]{background:linear-gradient(135deg,#34496d,#513967,#30665f);border-color:#c8a9ff}
+.frame-titan{border-color:#75e5a5;box-shadow:0 0 16px #75e5a555}
+.frame-omega{border-color:#ff9b72;box-shadow:0 0 22px #ff9b7277}
+.payout-placeholder{visibility:hidden}
+.glass{box-shadow:inset 0 1px 0 #ffffff0b,0 6px 20px #00000018}
+#content{scroll-margin-top:70px}
+@media(max-width:700px){
+ footer{font-size:.65rem;gap:3px;margin-top:8px;padding:5px 0}
+ .small-score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+ .small-score>div{min-width:0;display:block;padding:6px;border:1px solid #293847;border-radius:7px}
+ .small-score dt{font-size:.72rem}.small-score dd{margin:2px 0 0;font-size:.93rem}
+ .choice-rule{font-size:.61rem;overflow-wrap:normal}
+ .choice-rule .counter-name{display:block;color:#e0e9f4}
+ .more-section .grid{gap:5px}
+ .more-link{min-height:44px;font-size:.91rem;padding:10px}
+}
+@media(max-width:360px){.choice-rule{font-size:.57rem}}
+@media(prefers-reduced-motion:reduce){.cosmetic-preview *{animation:none!important}}
+
+.fx[data-preview="1"]{box-shadow:inset 0 0 18px #9aebff66}.fx[data-preview="2"]{box-shadow:inset 0 0 24px #ffae6366}.fx[data-preview="3"]{box-shadow:inset 0 0 22px #75e8cc99,0 0 12px #c095ff55}
+.hud strong,.stat-tile strong,.small-score dd,.tag{font-variant-numeric:tabular-nums}
+
+/* Stable controls: the full payout is available below the five choices. */
+.fighter strong{display:block;width:100%;height:2.6em;line-height:1.3;overflow:hidden;overflow-wrap:anywhere;text-align:center}
+.battle-message{display:grid;grid-template-rows:1.5em 2.7em 2.5em;gap:3px;min-height:0;padding:8px 10px 10px;font-size:1rem}
+.battle-message strong{line-height:1.3}
+.battle-message p{margin:0;line-height:1.3;align-self:start}
+.battle-message .payout{margin:0;line-height:1.35;align-self:start}
+.reward-breakdown{margin-top:8px;padding:8px 12px}
+.reward-breakdown summary{cursor:pointer;min-height:44px;display:list-item;padding-block:10px}
+.reward-breakdown dl{margin:0}
+.reward-breakdown dl>div{display:flex;justify-content:space-between;gap:8px;padding:4px 0}
+.reward-breakdown dd{margin:0;font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+ .duel .battle-message{min-height:0;font-size:.88rem}
+ .battle-message p{font-size:.79rem}
+ .wrap{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px));scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+ .toast{max-height:30vh;overflow:hidden}
+}

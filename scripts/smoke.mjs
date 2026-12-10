@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 import {fresh} from '../public/engine.js';
 const server=spawn(process.execPath,['scripts/dev.mjs','--port','5189'],{stdio:'inherit'});
 let browser;
 try{
   const url='http://127.0.0.1:5189/';
   for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
-  browser=await chromium.launch({headless:true});
-  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  const browserType=process.env.ARENA_BROWSER==='webkit'?webkit:chromium;
+  browser=await browserType.launch({headless:true});
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+  const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const save=fresh();save.wins=30;save.xp=4000;save.settings.tutorial=true;
   await page.addInitScript(s=>{Math.random=()=>.4;if(!localStorage.getItem('rpsls-arena-v1'))localStorage.setItem('rpsls-arena-v1',JSON.stringify(s));},save);
@@ -34,7 +36,7 @@ try{
   await page.locator('[data-action="profile-name"]').click();
   await page.locator('[data-id="avatar:spock"]').click();
   assert.equal(await page.locator('.profile-card h2').textContent(),'JD <Arena>');
-  await page.goto(url+'#challenges');await page.locator('[data-action="cup-start"]').waitFor();
+  await page.goto(url+'#challenges');await page.locator('[data-action="cup-start"][data-id="classic"]').waitFor();
   assert.equal(await page.locator('.mission').count(),3);
   assert.equal(await page.locator('[data-action="rank-start"]').count(),0);
   await page.goto(url+'#arena');
@@ -75,5 +77,32 @@ try{
     if(width<=700)assert.ok(await page.locator('#nav a:visible').first().evaluate(el=>el.getBoundingClientRect().height>=44));
   }
   await page.setViewportSize({width:1280,height:900});assert.equal(await page.locator('#nav a:visible').count(),6);
+  await page.goto(url+'#arena');
+  await page.locator('.duel-progress').waitFor();
+  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).wins);
+  const secondary=await page.context().newPage();
+  await secondary.goto(url+'#arena');
+  await secondary.locator('#save-warning').waitFor({state:'visible'});
+  assert.match(await secondary.locator('#save-warning').textContent(),/schreibgeschützt/);
+  await secondary.locator('[data-move="0"]').click();
+  assert.equal(await secondary.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).wins),before);
+  await secondary.close();
+  await page.goto(url+'#upgrades');
+  await page.locator('[data-action="buy-quantity"][data-id="5"]').click();
+  assert.equal(await page.locator('[data-action="buy-quantity"][data-id="5"]').getAttribute('aria-pressed'),'true');
+  await page.goto(url+'#arena');
+  await page.locator('#choices button').first().waitFor();
+  const oldRounds=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('rpsls-arena-v1'));return s.wins+s.losses+s.draws;});
+  await page.locator('#choices button').first().focus();
+  await page.keyboard.press('1');
+  await page.waitForFunction(old=>{const s=JSON.parse(localStorage.getItem('rpsls-arena-v1'));return s.wins+s.losses+s.draws===old+1;},oldRounds);
+  await page.locator('.duel.revealed').waitFor();
+  assert.equal(await page.locator('#choices button').first().evaluate(el=>el===document.activeElement),true);
+  await page.goto(url+'#statistik');
+  await page.locator('[data-live-metric]').first().waitFor();
+  await page.evaluate(()=>{window.__statNode=document.querySelector('[data-live-metric]');});
+  await page.waitForTimeout(1200);
+  assert.ok(await page.evaluate(()=>window.__statNode===document.querySelector('[data-live-metric]')),'live metrics must not replace DOM nodes');
+  await page.goto(url+'#arena');
   assert.deepEqual(errors,[]);console.log('Browser smoke: mobile + desktop, profile, tournament-only rank, stats, persistence passed');
 }finally{await browser?.close();server.kill();}

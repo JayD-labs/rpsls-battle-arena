@@ -1,0 +1,20 @@
+{
+  "name": "RPSLS – Battle Arena",
+  "short_name": "Battle Arena",
+  "description": "Schere, Stein, Papier, Echse, Spock – ohne Registrierung.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a101a",
+  "theme_color": "#0a101a",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "./art/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

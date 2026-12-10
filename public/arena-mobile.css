@@ -1,0 +1,90 @@
+/* v1.2.1 – Mobile Arena Refinement. Existing art, themes and effects stay intact. */
+.hud-rank{display:flex;align-items:center;gap:8px;padding:5px 12px;min-height:45px;border:1px solid #2a384a;border-radius:11px;background:linear-gradient(145deg,#172231,#101925)}
+.hud-rank .icon{color:var(--gold)}
+.hud>div,.hud>div>span:last-child{min-width:0}
+.hud strong{overflow:hidden;text-overflow:ellipsis}
+.arena-board{border:0;background:none;box-shadow:none;padding:0;overflow:visible}
+.arena-detail summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0;font-weight:750;color:#dce9f5;overflow-wrap:anywhere}
+.arena-detail summary::marker{color:var(--green)}
+.arena-detail summary .icon{color:var(--green)}
+.arena-detail summary:focus-visible{outline:2px solid var(--green);outline-offset:3px;border-radius:4px}
+.match-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:0;margin:0 0 9px}
+.mode-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#111b28;border:1px solid #29394a;border-radius:13px;box-shadow:inset 0 1px #ffffff12}
+.mode-switch .mode-option{min-width:0;min-height:44px;padding:6px 3px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-size:.85rem;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+.mode-switch .mode-option.selected{background:linear-gradient(145deg,#26443f,#172c2e);border-color:#477568;color:#c1ffeb;opacity:1}
+.mode-switch .mode-option:disabled:not(.selected){opacity:.55}
+.mode-status{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mode-status small,.mode-locks{margin:0;color:#b8c5d6;font-size:.76rem;line-height:1.35}
+.mode-locks .icon{color:var(--gold)}
+.choice-rule span{display:block;color:#aab8ca;font-weight:650}
+.choice-rule{overflow-wrap:anywhere}
+.choice{align-content:start;grid-template-rows:auto auto 1fr}
+.choice-rule{align-self:start}
+.fighter strong{white-space:normal;text-align:center;max-width:100%}
+.quick-progression{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.quick-progression a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:7px 5px;text-align:center;border:1px solid #2a3c4c;border-radius:11px;background:linear-gradient(145deg,#172630,#121c29);font-size:.82rem;box-shadow:inset 0 1px #ffffff0b}
+.quick-progression a:hover{border-color:var(--green)}
+@media(max-width:700px){
+  .top{position:sticky;top:0;z-index:5;padding-top:env(safe-area-inset-top);background:#0b111cee;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+  .top-inner,.wrap{width:auto;margin-left:max(10px,env(safe-area-inset-left));margin-right:max(10px,env(safe-area-inset-right))}
+  .top-inner{min-height:58px;gap:5px}
+  .brand{margin:0;flex:none}
+  .brand img{width:34px;height:34px}
+  .brand span{display:none}
+  .hud{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1fr);flex:1;gap:4px;min-width:0}
+  .hud-coins,.hud-lvl,.hud-rank{min-height:40px;padding:4px 5px;gap:3px;border-radius:9px}
+  .hud-lvl .icon,.hud-rank .icon{display:none}
+  .hud-lvl span:last-child{min-width:0}
+  .hud strong{font-size:.72rem}
+  .hud small{font-size:.61rem}
+  .hud-lvl progress{margin-top:5px}
+  .icon-button{width:44px;min-height:44px;flex:none}
+  .wrap{padding-top:12px}
+  #nav{position:fixed;z-index:6;left:0;right:0;bottom:0;margin:0;padding:5px max(8px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));border:0;border-top:1px solid #344655;border-radius:16px 16px 0 0;background:#101a27f5;box-shadow:0 -8px 26px #05091080;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #nav a{min-height:52px;font-size:.72rem;gap:4px;padding:5px 0}
+  #nav a .icon{width:21px;height:21px}
+  .toast{bottom:calc(78px + env(safe-area-inset-bottom));z-index:7}
+  .skip:focus{z-index:10;top:calc(4px + env(safe-area-inset-top))}
+  .heading{align-items:center;margin-bottom:9px;gap:7px}
+  .heading h1{font-size:clamp(1.45rem,6vw,2.1rem);letter-spacing:-.045em;line-height:1.08}
+  .heading p{font-size:.81rem;margin-top:3px}
+  .heading:has(+.arena-layout) p{display:none}
+  .heading .how{font-size:0;min-width:44px;min-height:44px;padding:5px}
+  .heading .how .icon{width:20px;height:20px}
+  .arena-layout{grid-template-columns:minmax(0,1fr);gap:7px}
+  .arena-main,.rival-side,.score-side{grid-column:1;grid-row:auto}
+  .arena-board{display:block;padding:0;overflow:visible}
+  .match-controls{margin-bottom:7px}
+  .mode-switch .mode-option{font-size:.76rem}
+  .mode-status small,.mode-locks{font-size:.68rem}
+  .duel{min-height:0;border-radius:15px;box-shadow:0 10px 24px #04081255}
+  .duel-top{padding:10px 9px;font-size:.67rem}
+  .fighters{padding:1px 5% 3px;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr)}
+  .plinth{width:min(100%,116px);margin:2px 0}
+  .battle-message p{font-size:.79rem}
+  .match-score{padding:0 5px 4px;font-size:.73rem}
+  .choice-title{margin:9px 0 5px}
+  .choices{gap:4px}
+  .choice{min-height:97px;padding:6px 2px 4px;border-radius:10px}
+  .choice img{width:min(88%,46px)}
+  .choice strong{font-size:.72rem}
+  .choice-rule{font-size:.63rem;line-height:1.15;padding:2px 0}
+  .rival-side,.score-side{padding:0 11px 6px}
+  .arena-detail:not([open]){padding-bottom:0}
+  .arena-detail[open]{padding-bottom:11px}
+  footer{margin-top:12px;padding:9px 0;font-size:.65rem;flex-wrap:wrap}
+  .item{padding:12px}
+  .button,.setting-row select{min-height:44px}
+  .profile-card>div:last-child{min-width:0}
+  .profile-card input{max-width:100%;min-width:0}
+}
+@media(max-width:360px){
+  .top-inner,.wrap{margin-left:max(7px,env(safe-area-inset-left));margin-right:max(7px,env(safe-area-inset-right))}
+  .brand img{width:28px;height:28px}
+  .hud strong{font-size:.65rem}
+  .hud-coins .icon{display:none}
+  .mode-switch .mode-option{font-size:.7rem}
+  .choice strong{font-size:.66rem}
+  .choice-rule{font-size:.59rem}
+}
+@media(prefers-reduced-motion:reduce){.choice,.quick-progression a,.mode-option{transition:none}}
