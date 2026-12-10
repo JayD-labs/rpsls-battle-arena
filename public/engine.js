@@ -1,31 +1,10 @@
 import {freshProgress,restoreProgress,recordRound,recordMatch,syncDaily} from './progression.js';
-export const FIGURES = [
-  {name:'Schere', id:'scissors', color:'#ff8596', beats:{2:'schneidet Papier',3:'köpft die Echse'}},
-  {name:'Stein', id:'rock', color:'#f6bf7d', beats:{0:'schleift die Schere',3:'zerquetscht die Echse'}},
-  {name:'Papier', id:'paper', color:'#84baff', beats:{1:'bedeckt den Stein',4:'widerlegt Spock'}},
-  {name:'Echse', id:'lizard', color:'#8ef0ae', beats:{2:'frisst Papier',4:'vergiftet Spock'}},
-  {name:'Spock', id:'spock', color:'#bd9eff', beats:{0:'zertrümmert die Schere',1:'verdampft den Stein'}}
-];
-export const RIVALS = [
-  {name:'PULSE', tier:'Anfänger', color:'#ff8a84', level:1, wins:0, goal:5, line:'Jede Runde ist ein Neustart.', style:'Wählt jede Figur mit derselben Wahrscheinlichkeit.'},
-  {name:'VEX', tier:'Fortgeschritten', color:'#ffbe75', level:3, wins:5, goal:8, line:'Du hast einen Favoriten. Ich finde ihn.', style:'Zählt deine bisherigen Entscheidungen und kontert häufige Figuren.'},
-  {name:'ECHO', tier:'Experte', color:'#7dc5ff', level:6, wins:13, goal:12, line:'Alles wiederholt sich irgendwann.', style:'Sucht Folgen und Übergänge in deinen letzten Zügen.'},
-  {name:'NOVA', tier:'Meister', color:'#c095ff', level:10, wins:25, goal:15, line:'Dein Muster ist mein Ausgangspunkt.', style:'Kombiniert Wahrscheinlichkeiten, prüft Prognosen und variiert die Strategie.'}
-];
-const multiple = (base, step, n) => Math.round((base + n*step)*100)/100;
-export const UPGRADES = [
-  {id:'coin',name:'Coin-Multiplikator',icon:'coin',base:45,growth:1.75,max:10,effect:n=>'×'+multiple(1,.2,n)+' Arena-Coins'},
-  {id:'xp',name:'XP-Multiplikator',icon:'bolt',base:65,growth:1.75,max:10,effect:n=>'×'+multiple(1,.18,n)+' Arena-XP'},
-  {id:'streak',name:'Serienbonus',icon:'flame',base:85,growth:1.8,max:8,effect:n=>'+'+n*2+' Coins je Serienstufe (ab 2)'},
-  {id:'idle',name:'Coin-Reaktor',icon:'reactor',base:110,growth:1.95,max:8,effect:n=>n*2+' Coins / Min.'},
-  {id:'boost',name:'Reaktor-Verstärker',icon:'bolt',base:180,growth:2,max:6,requires:'idle',effect:n=>'×'+multiple(1,.5,n)+' Reaktorleistung'},
-  {id:'training',name:'Auto-Training',icon:'target',base:150,growth:1.95,max:6,effect:n=>n ? 'Simulation alle '+(60-5*(n-1))+' Sek.' : 'Inaktiv'},
-  {id:'cards',name:'Karten-Designs',icon:'stack',base:100,growth:1.9,max:3,effect:n=>['Standard','Kobalt','Solar','Holografisch'][n]},
-  {id:'fx',name:'Kampfeffekte',icon:'spark',base:120,growth:1.9,max:3,effect:n=>['Impuls','Schockwelle','Nova','Aurora'][n]}
-];
-export const THEMES = Array.from({length:4},(_,n)=>UPGRADES[6].effect(n));
-export const EFFECTS = Array.from({length:4},(_,n)=>UPGRADES[7].effect(n));
-export const OFFLINE_LIMIT = 4*60*60;
+import {FIGURES,RIVALS,outcome} from './game/rules.js';
+import {UPGRADES,OFFLINE_LIMIT} from './game/economy.js';
+import {uniform} from './game/rival-ai.js';
+export {FIGURES,RIVALS,outcome,reason} from './game/rules.js';
+export {UPGRADES,THEMES,EFFECTS,OFFLINE_LIMIT} from './game/economy.js';
+export {chooseRival} from './game/rival-ai.js';
 const win = (id,name,n,reward)=>[id,name,n+' Siege',reward,s=>s.wins>=n,'trophy'];
 export const ACHIEVEMENTS = [
   win('first','Erster Kontakt',1,12),win('w10','Auf Kurs',10,35),win('w100','Arena-Veteran',100,180),win('w1000','Tausendsassa',1000,1200),
@@ -48,61 +27,6 @@ export const ACHIEVEMENTS = [
   ['idle','Selbstläufer','500 Coins durch den Reaktor einsammeln',80,s=>s.passiveEarned>=500,'reactor']
 ];
 
-export function outcome(player, rival) {
-  return player===rival ? 0 : Object.hasOwn(FIGURES[player].beats,rival) ? 1 : -1;
-}
-export function reason(player,rival) {
-  const result=outcome(player,rival);
-  if (!result) return 'Beide wählen '+FIGURES[player].name+'.';
-  const [winner,loser]=result===1 ? [player,rival] : [rival,player];
-  return FIGURES[winner].name+' '+FIGURES[winner].beats[loser]+'.';
-}
-const uniform=rng=>Math.floor(rng()*5);
-function frequency(history,limit=35) {
-  const weights=Array(5).fill(.65);
-  history.slice(-limit).forEach(choice=>weights[choice]++);
-  return weights;
-}
-function transitions(history, size) {
-  const weights=Array(5).fill(0);
-  const suffix=history.slice(-size);
-  for(let i=0;i+size<history.length;i++){
-    if(suffix.length===size && suffix.every((move,j)=>move===history[i+j])) weights[history[i+size]]++;
-  }
-  return weights;
-}
-function pattern(history) {
-  for(const size of [4,3,2,1]){
-    const sample=transitions(history,size);
-    if(sample.reduce((a,b)=>a+b,0)>=2) return sample.map(n=>n+.3);
-  }
-  return frequency(history);
-}
-const normalize=weights=>{const sum=weights.reduce((a,b)=>a+b,0);return weights.map(n=>n/sum);};
-const likelihood=(weights,actual)=>Math.log(normalize(weights)[actual]);
-function adaptive(history) {
-  const models=[h=>frequency(h,9),h=>frequency(h,50),pattern,h=>Array.from({length:5},(_,i)=>i===h.at(-1)?4:1)];
-  const start=Math.max(2,history.length-16);
-  const score=models.map(model=>{
-    let total=0;
-    for(let i=start;i<history.length;i++) total+=likelihood(model(history.slice(0,i)),history[i]);
-    return Math.exp(total/4/(Math.max(1,history.length-start)/8));
-  });
-  const shares=normalize(score);
-  const forecasts=models.map(model=>normalize(model(history)));
-  return Array.from({length:5},(_,i)=>forecasts.reduce((sum,p,j)=>sum+p[i]*shares[j],0));
-}
-export function chooseRival(tier, history, rng=Math.random) {
-  if(tier===0 || history.length<3 || rng()<([1,.25,.16,.12][tier])) return uniform(rng);
-  const predicted=[null,frequency,pattern,adaptive][tier](history.slice(-80));
-  const utility=FIGURES.map((_,i)=>predicted.reduce((sum,p,j)=>sum+p*outcome(i,j),0));
-  const best=Math.max(...utility);
-  const options=utility.flatMap((score,i)=>Math.abs(score-best)<1e-10?[i]:[]);
-  if(tier!==3 || rng()<.7) return options[Math.floor(rng()*options.length)];
-  const weights=normalize(normalize(predicted).map((_,i)=>Math.exp(utility[i]*4)));
-  let draw=rng();
-  return weights.findIndex((weight,i)=>(draw-=weight)<0||i===4);
-}
 export function fresh(now=Date.now()) {
   return {version:1,coins:0,earned:0,xp:0,wins:0,losses:0,draws:0,streak:0,bestStreak:0,
     playtime:0,lastAt:now,reactorBuffer:0,trainingClock:0,trainingRounds:0,passiveEarned:0,rival:0,
