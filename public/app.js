@@ -16,7 +16,7 @@ const resultClass={1:'win',0:'draw','-1':'loss'};
 const KEY='rpsls-arena-v1';
 const pages={
   arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],statistik:['Statistiken','chart'],
-  bestenliste:['Bestenliste','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],challenges:['Challenges','target'],profil:['Profil','medal'],mehr:['Mehr','stack']
+  bestenliste:['Bestenliste','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],challenges:['Missionen','target'],profil:['Profil','medal'],mehr:['Mehr','stack']
 };
 let storageOK=true, stored='';
 let s=fresh();
@@ -61,9 +61,9 @@ function timeLabel(seconds) {
 }
 function header() {
   const lv=levelInfo(s.xp);
-  if(!$('#hud').children.length) $('#hud').innerHTML='<div class="hud-coins">'+icon('coin')+'<span><strong></strong><small>Battle Coins</small></span></div><div class="hud-lvl">'+icon('bolt')+'<span><strong></strong>'+progress(0,lv.need,'Level-Fortschritt')+'</span></div>';
-  for(const [selector,value] of [['.hud-coins strong',num(s.coins)],['.hud-lvl strong','Level '+lv.level]]){
-    const node=$(selector);if(node.textContent!==value) node.textContent=value;
+  if(!$('#hud').children.length) $('#hud').innerHTML='<div class="hud-coins">'+icon('coin')+'<span><strong></strong><small>Battle Coins</small></span></div><div class="hud-lvl">'+icon('bolt')+'<span><strong></strong>'+progress(0,lv.need,'Level-Fortschritt')+'</span></div><div class="hud-rank">'+icon('medal')+'<span><strong></strong><small>Rang</small></span></div>';
+  for(const [selector,value] of [['.hud-coins strong',num(s.coins)],['.hud-lvl strong','Level '+lv.level],['.hud-rank strong',rankInfo(s.progress.points)[0]]]){
+    const node=$(selector);if(node.textContent!==value) node.textContent=value;node.title=value;
   }
   const bar=$('.hud-lvl progress');
   bar.max=lv.need;bar.value=lv.current;bar.setAttribute('aria-label','Fortschritt zu Level '+(lv.level+1));
@@ -77,11 +77,11 @@ function header() {
 const heading=(title,desc,actions='')=>'<div class="heading"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+actions+'</div>';
 function sideRival() {
   const i=s.rival, r=RIVALS[i], wins=s.rivalWins[i];
-  return '<aside class="glass rival-side" id="rival-side"><h2><i class="live-dot"></i> Aktiver Gegner</h2>'
+  return '<details class="glass rival-side arena-detail" id="rival-side"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary><i class="live-dot"></i> Aktiver Gegner · '+r.name+'</summary>'
     +'<div class="rival-profile" style="--rival:'+r.color+'">'+art('rival-'+i)+'<div><strong>'+r.name+'</strong><small>'+r.tier+'</small></div></div>'
     +'<p class="quote">„'+r.line+'“</p><div class="side-divider"></div>'
     +'<div class="progress-label"><span>Gegnerfortschritt</span><strong data-rival-counter>'+Math.min(wins,r.goal)+' / '+r.goal+'</strong></div>'+progress(wins,r.goal,'Siege gegen '+r.name)+'<small data-rival-completion>'+(wins>=r.goal?'Gegner bezwungen':'Siege bis zum Bezwingen')+'</small>'
-    +'<a class="button subtle full" href="#gegner">Gegner wechseln</a></aside>';
+    +'<a class="button subtle full" href="#gegner">Gegner wechseln</a></details>';
 }
 const metrics=()=>[
   ['Runden',rounds(s),'arena'],['Siege',s.wins,'trophy'],['Niederlagen',s.losses,'shield'],['Unentschieden',s.draws,'stack'],['Winrate',num(rate(s))+' %','target'],
@@ -90,7 +90,7 @@ const metrics=()=>[
 ];
 const metricValue=value=>typeof value==='number'?num(value):value;
 function smallScore() {
-  return '<h2>'+icon('chart')+' Live-Scoreboard</h2><dl class="small-score">'+metrics().map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+metricValue(value)+'</dd></div>').join('')+'</dl><a class="side-link" href="#statistik">Alle Statistiken</a>';
+  return '<dl class="small-score">'+metrics().map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+metricValue(value)+'</dd></div>').join('')+'</dl><a class="side-link" href="#statistik">Alle Statistiken</a>';
 }
 function duel() {
   const i=s.rival, r=RIVALS[i];
@@ -112,29 +112,29 @@ function duel() {
 }
 function choiceGrid(){
   return '<div class="choice-title"><h2>Wähle deine Figur</h2><span class="keyboard-hint">Tasten <kbd>1</kbd>–<kbd>5</kbd></span></div>'
-    +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked||matchFinished(s.match))+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong><small class="choice-rule">Schlägt '+Object.keys(f.beats).map(j=>FIGURES[j].name).join(' &amp; ')+'</small></button>').join('')+'</div>';
+    +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked||matchFinished(s.match))+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong><small class="choice-rule"><span>Schlägt</span>'+Object.keys(f.beats).map(j=>FIGURES[j].name).join(' · ')+'</small></button>').join('')+'</div>';
 }
 function matchControls(){
-  const m=s.match, available=unlocked(s,1), mode=m?.mode||'casual';
-  const label=mode==='tournament'?'Championship · '+(s.rival+1)+'/4':'Best-of-5 gegen VEX';
+  const m=s.match, mode=m?(m.mode||'casual'):'free', available=unlocked(s,1), cupAvailable=unlocked(s,3);
+  const modes=[['free','Freies Spiel','match-exit',true],['casual','Best-of-5','match-start',available],['tournament','Championship','cup-start',cupAvailable]];
+  const selector='<div class="mode-switch" role="group" aria-label="Spielmodus">'+modes.map(([id,label,action,open])=>button(label,action,{class:'mode-option'+(mode===id?' selected':''),data:attr('aria-pressed',String(mode===id)),disabled:locked||!open||mode===id})).join('')+'</div>';
+  const locks=[!available?'Best-of-5: Level 3 · 5 Siege':'',!cupAvailable?'Championship: Level 10 · 25 Siege':''].filter(Boolean);
+  let status=mode==='free'?'Wähle einen Gegner und spiele einzelne Runden.':mode==='casual'?'VEX · Drei Siege entscheiden. Remis zählen nicht.':m.bot===3?'Turnier verloren · vorgemerkte RP verfallen':m.player===3&&s.rival===3?'Championship gewonnen! · +'+CUP_RP+' RP':STAGE_RP.slice(0,s.rival+(m.player===3?1:0)).reduce((sum,n)=>sum+n,0)+' RP vorgemerkt · Auszahlung erst nach Gesamtsieg';
   let actions='';
-  if(m){
-    actions=button('Freies Spiel','match-exit',{class:'subtle',disabled:locked});
-    if(matchFinished(m)){
-      if(mode==='tournament'&&m.player===3&&s.rival<3)actions+=button('Nächster Gegner','tournament-next',{class:'accent',disabled:locked});
-      else actions+=button('Neues Match','match-replay',{class:'accent',disabled:locked});
-    }
-  }else actions=button('VEX-Match','match-start',{class:'accent',disabled:locked||!available});
-  return '<div class="match-controls"><div><strong>'+label+'</strong><small>'+(m&&mode==='tournament'?m.bot===3?'Turnier verloren · vorgemerkte RP verfallen':m.player===3&&s.rival===3?'Championship gewonnen! · +'+CUP_RP+' RP':STAGE_RP.slice(0,s.rival+(m.player===3?1:0)).reduce((sum,n)=>sum+n,0)+' RP vorgemerkt · Auszahlung erst nach Gesamtsieg':available?'Drei Siege entscheiden. Remis zählen nicht.':'VEX: Level 3 und 5 Siege.')+'</small></div><div class="button-row">'+actions+'<a class="button subtle" href="#challenges">Challenges</a></div></div>';
+  if(m&&matchFinished(m)){
+    if(mode==='tournament'&&m.player===3&&s.rival<3)actions=button('Nächster Gegner','tournament-next',{class:'accent',disabled:locked});
+    else actions=button('Neues Match','match-replay',{class:'accent',disabled:locked});
+  }
+  return '<section class="match-controls" aria-label="Spielmodus und Matchfortschritt">'+selector+'<div class="mode-status"><small>'+status+'</small>'+(actions?'<div class="button-row">'+actions+'</div>':'')+'</div>'+(locks.length?'<small class="mode-locks">'+icon('lock')+' '+locks.join(' | ')+'</small>':'')+'</section>';
 }
 function tutorial(){
   if(!showTutorial) return '';
   return '<section class="tutorial glass"><div class="tutorial-icon">'+icon('help')+'</div><div><h2>Dein erstes Duell</h2><p>Tippe auf eine Figur. Jede schlägt zwei andere und verliert gegen zwei. Gleiche Figuren ergeben ein Unentschieden.</p><div class="button-row"><a class="button subtle" href="#regeln">Regeln ansehen</a>'+button('Überspringen','tutorial-done',{class:'text'})+'</div></div></section>';
 }
 function arena(){
-  return heading('Battle Arena','Schere, Stein, Papier, Echse, Spock.', '<button type="button" class="button subtle how" data-action="tutorial-show">'+icon('help')+' Kurzanleitung</button>')
-    +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div><div id="match-controls">'+matchControls()+'</div>'
-    +'</section>'+tutorial()+'<section class="glass item quick-progression"><a href="#challenges">'+icon('target')+' Tagesmissionen & Rangliste</a><a href="#profil">'+icon('medal')+' Mein Profil</a></section></div>'+sideRival()+'<aside class="glass score-side" id="small-score">'+smallScore()+'</aside></div>';
+  return heading('Battle Arena','Schere, Stein, Papier, Echse, Spock.', '<button type="button" class="button subtle how" data-action="tutorial-show" aria-label="Kurzanleitung">'+icon('help')+' Kurzanleitung</button>')
+    +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="match-controls">'+matchControls()+'</div><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div>'
+    +'</section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+' Tagesmissionen</a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
 }
 function renderShop(){
   return heading('Upgrades','Setze deine Battle Coins für dauerhaften Fortschritt ein.')
@@ -213,7 +213,7 @@ function rankCard(){
 function renderChallenges(){
   const p=s.progress, tasks=dailyTasks(p.daily.day), m=s.match;
   const missionName=t=>t.kind==='round'?'Spiele '+t.goal+' Runden':t.kind==='win'?'Gewinne '+t.goal+' Runden':'Gewinne '+t.goal+'-mal mit '+FIGURES[t.figure].name;
-  return heading('Challenges','Tagesmissionen und Arena Championship · Rangpunkte nur im Turnier.')
+  return heading('Missionen','Tagesmissionen und Arena Championship · Rangpunkte nur im Turnier.')
     +'<section class="glass item"><h2>'+icon('target')+' Tagesmissionen</h2><p>Wechsel um Mitternacht (Gerätezeit) · Belohnungen automatisch · '+p.daily.day+'</p><div class="mission-grid">'+tasks.map((t,i)=>'<div class="mission"><div class="progress-label"><strong>'+missionName(t)+'</strong><span>'+p.daily.counts[i]+' / '+t.goal+'</span></div>'+progress(p.daily.counts[i],t.goal,missionName(t))+'<small>'+(p.daily.counts[i]===t.goal?'✓ Abgeschlossen · ':'')+'+'+t.coins+' Coins · +'+t.xp+' XP</small></div>').join('')+'</div></section>'
     +rankCard()
     +'<section class="glass item"><h2>'+icon('trophy')+' Arena Championship</h2><p>Vier Best-of-5-Matches ohne Niederlage. Belohnung: 500 Coins, 250 XP und '+CUP_RP+' RP je vollständigem Turniersieg. Etappenpunkte werden nur vorgemerkt; bei Niederlage oder Abbruch verfallen sie und bis zu '+CUP_LOSS_RP+' RP werden abgezogen (Minimum 0). Freischaltung: NOVA (Level 10 und 25 Siege).</p><div class="cup-track">'+RIVALS.map((r,i)=>'<div class="cup-step" style="--rival:'+r.color+'">'+art('rival-'+i)+'<strong>'+r.name+'</strong><small>'+(m?.mode==='tournament'?(i<s.rival||i===s.rival&&m.player===3?'✓ Gewonnen':i===s.rival?m.bot===3?'Verloren':'Aktuell':'Offen'):'Etappe '+(i+1))+' · '+STAGE_RP[i]+' RP</small></div>').join('')+'</div><p>Finalbonus: '+CUP_BONUS_RP+' RP · Turniersiege: '+num(p.cups)+'</p>'
@@ -243,7 +243,9 @@ const views={arena,upgrades:renderShop,gegner:renderRivals,statistik:renderStats
 function renderView(preserve=true) {
   const active=document.activeElement;
   const action=preserve?active?.dataset.action:undefined, id=active?.dataset.id, move=active?.dataset.move;
+  const detailStates=preserve?Object.fromEntries([...$('#content').querySelectorAll('details[id]')].map(e=>[e.id,e.open])):{};
   $('#content').innerHTML=views[page]();
+  for(const [key,open] of Object.entries(detailStates)){const detail=document.getElementById(key);if(detail)detail.open=open;}
   if(action){
     const same=[...$('#content').querySelectorAll('[data-action]')].find(e=>e.dataset.action===action&&e.dataset.id===id&&e.dataset.move===move);
     if(same&&!same.disabled) same.focus({preventScroll:true});
@@ -264,7 +266,7 @@ function route(){
 function decodeURIComponentSafe(value){try{return decodeURIComponent(value);}catch{return '';}}
 function go(target) {
   if(location.hash!=='#'+target) location.hash=target;
-  else if(page===target) renderView();
+  if(page===target) renderView();
 }
 function dismissTutorial(){
   showTutorial=false;s.settings.tutorial=true;persist();renderView();
@@ -486,8 +488,8 @@ setInterval(()=>{
     const controls=$('#match-controls');
     const next=matchControls();
     // Only update when availability changes; retain keyboard focus on stable controls.
-    const start=controls.querySelector('[data-action="match-start"]');
-    if(start && start.disabled!==(locked||!unlocked(s,1))) controls.innerHTML=next;
+    const best=controls.querySelector('[data-action="match-start"]'), cup=controls.querySelector('[data-action="cup-start"]');
+    if((best&&best.disabled!==(locked||!unlocked(s,1)||best.getAttribute('aria-pressed')==='true'))||(cup&&cup.disabled!==(locked||!unlocked(s,3)||cup.getAttribute('aria-pressed')==='true'))) controls.innerHTML=next;
   }
   if(page==='statistik') $('#stats-live').innerHTML=statsBody();
   if(page==='upgrades'&&(result.passive||result.trained)) renderView();
