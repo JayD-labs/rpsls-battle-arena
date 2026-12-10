@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 import {fresh} from '../public/engine.js';
 const server=spawn(process.execPath,['scripts/dev.mjs','--port','5189'],{stdio:'inherit'});
 let browser;
 try{
   const url='http://127.0.0.1:5189/';
   for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
-  browser=await chromium.launch({headless:true});
-  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  const browserType=process.env.ARENA_BROWSER==='webkit'?webkit:chromium;
+  browser=await browserType.launch({headless:true});
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
   const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const save=fresh();save.wins=30;save.xp=4000;save.settings.tutorial=true;
