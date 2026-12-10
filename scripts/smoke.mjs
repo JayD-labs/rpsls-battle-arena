@@ -35,7 +35,7 @@ try{
   await page.locator('[data-action="profile-name"]').click();
   await page.locator('[data-id="avatar:spock"]').click();
   assert.equal(await page.locator('.profile-card h2').textContent(),'JD <Arena>');
-  await page.goto(url+'#challenges');await page.locator('[data-action="cup-start"]').waitFor();
+  await page.goto(url+'#challenges');await page.locator('[data-action="cup-start"][data-id="classic"]').waitFor();
   assert.equal(await page.locator('.mission').count(),3);
   assert.equal(await page.locator('[data-action="rank-start"]').count(),0);
   await page.goto(url+'#arena');
