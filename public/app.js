@@ -4,6 +4,10 @@ import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,
 import {$,num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass,heading} from './game/ui.js';
 import {renderShop} from './views/shop.js';
 import {renderRivals} from './views/rivals.js';
+import {createArenaView} from './views/arena.js';
+import {renderStats,statsBody,summaryMetrics,metricValue} from './views/stats.js';
+import {renderChallenges,renderProfile} from './views/progress.js';
+import {renderAchievements,renderRules,renderRanks,renderSettings} from './views/misc.js';
 import {playSound,unlockSound} from './game/sound.js';
 import {KEY,readSave,writeSave,readBackup} from './game/storage.js';
 import {acquireSessionLock} from './game/session-lock.js';
@@ -65,10 +69,6 @@ function updateFromStorage(){
     }
   }catch{saveWarning('Spielstand konnte nicht synchronisiert werden. Speichern pausiert.',true);}
 }
-function timeLabel(seconds) {
-  const h=Math.floor(seconds/3600), m=Math.floor(seconds/60)%60;
-  return h ? h+' Std. '+m+' Min.' : m ? m+' Min. '+Math.floor(seconds%60)+' Sek.' : Math.floor(seconds)+' Sek.';
-}
 function header() {
   const lv=levelInfo(s.xp);
   if(!$('#hud').children.length) $('#hud').innerHTML='<div class="hud-coins">'+icon('coin')+'<span><strong></strong><small>Battle Coins</small></span></div><div class="hud-lvl">'+icon('bolt')+'<span><strong></strong>'+progress(0,lv.need,'Level-Fortschritt')+'<small class="xp-copy"></small></span></div><div class="hud-rank">'+icon('medal')+'<span><strong></strong><small>Rang</small></span></div>';
@@ -84,68 +84,6 @@ function header() {
   sound.title=s.settings.sound?'Sound stummschalten':'Sound einschalten';
   document.body.dataset.motion=motion()?'on':'off';
 }
-function sideRival() {
-  const i=s.rival, r=RIVALS[i], wins=s.rivalWins[i];
-  return '<details class="glass rival-side arena-detail" id="rival-side"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary><i class="live-dot"></i> Aktiver Gegner · '+r.name+'</summary>'
-    +'<div class="rival-profile" style="--rival:'+r.color+'">'+art('rival-'+i)+'<div><strong>'+r.name+'</strong><small>'+r.tier+'</small></div></div>'
-    +'<p class="quote">„'+r.line+'“</p><div class="side-divider"></div>'
-    +'<div class="progress-label"><span>Gegnerfortschritt</span><strong data-rival-counter>'+Math.min(wins,r.goal)+' / '+r.goal+'</strong></div>'+progress(wins,r.goal,'Siege gegen '+r.name)+'<small data-rival-completion>'+(wins>=r.goal?'Gegner bezwungen':'Siege bis zum Bezwingen')+'</small>'
-    +'<a class="button subtle full" href="#gegner">Gegner wechseln</a></details>';
-}
-const metrics=()=>[
-  ['Runden',rounds(s),'arena'],['Siege',s.wins,'trophy'],['Niederlagen',s.losses,'shield'],['Unentschieden',s.draws,'stack'],['Winrate',num(rate(s))+' %','target'],
-  ['Serie',s.streak,'flame'],['Längste Serie',s.bestStreak,'flame'],['Level',levelInfo(s.xp).level,'bolt'],
-  ['Verdiente Battle Coins',s.earned,'coin'],['Gesamtspielzeit',timeLabel(s.playtime),'clock']
-];
-const metricValue=value=>typeof value==='number'?num(value):value;
-const summaryMetrics=()=>metrics().filter(([label])=>['Runden','Siege','Winrate','Serie','Längste Serie','Gesamtspielzeit'].includes(label));
-function smallScore() {
-  return '<dl class="small-score">'+summaryMetrics().map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+metricValue(value)+'</dd></div>').join('')+'</dl><a class="side-link" href="#statistik">Alle Statistiken</a>';
-}
-function duel() {
-  const i=s.rival, r=RIVALS[i];
-  const visible=last && stage==='revealed';
-  const player=visible?FIGURES[last.player]:null, bot=visible?FIGURES[last.bot]:null;
-  const effect=visible?resultClass[last.result]:'';
-  const stateLabel=stage==='rolling'?'Gegnerzug wird aufgedeckt':visible?resultName[last.result]:'Bereit zum Duell';
-  const commentary=visible?reason(last.player,last.bot):stage==='rolling'?'Die Züge stehen fest.':'Wähle unten eine der fünf Figuren.';
-  const rewards=last?.rewards;
-  const parts=visible?[['Runde',rewards.round],['Gegnerbonus',rewards.rival],['Missionen',rewards.missions],['Turnierbonus',rewards.tournament],['Levelbonus',rewards.level],['Erfolge',rewards.achievements]].filter(([,n],i)=>i===0||n>0):[];
-  const payout=visible?'<div class="payout">'+icon('coin')+' +'+num(rewards.total)+' Coins &nbsp; '+icon('bolt')+' +'+num(last.xpTotal)+' XP'+(parts.length>1?'<div class="reward-details">'+parts.map(([label,n])=>'<span>'+label+' +'+num(n)+'</span>').join(' · ')+'</div>':'')+'</div>':'';
-  const match=s.match;
-  const matchScore=match?'<div class="match-score"><span>Du '+match.player+' : '+match.bot+' '+r.name+'</span><span>'+(matchFinished(match)?(match.player===3?'Match gewonnen!':'Match verloren'):'Zuerst 3 Siege · Remis: '+num(match.draws))+'</span></div>':'';
-  return '<div class="duel '+stage+' '+effect+'" data-fx="'+s.settings.fx+'" data-theme="'+s.settings.theme+'" style="--op:'+r.color+'">'
-    +'<div class="duel-top"><span><i class="live-dot"></i> '+(match?match.mode==='tournament'?'TURNIER · '+(cupFor(match).rivals.indexOf(i)+1)+'/'+cupFor(match).rivals.length:'BEST-OF-5':'FREIES SPIEL')+'</span><span>'+(match?r.name:'RUNDE '+num(rounds(s)+(last&&stage!=='ready'?0:1)))+'</span></div>'+matchScore
-    +'<div class="fighters"><div class="fighter player"><div class="fighter-label">DU</div><div class="plinth" style="--fighter:'+(player?.color??'#79f0c6')+'">'+art(player?.id??s.progress.profile.avatar)+'</div><strong>'+(player?.name??escapeHTML(s.progress.profile.name))+'</strong></div>'
-    +'<div class="versus" aria-hidden="true"><span>VS</span></div><div class="fighter enemy"><div class="fighter-label">'+r.name+'</div><div class="plinth" style="--fighter:'+(bot?.color??r.color)+'">'+art(bot?.id??('rival-'+i))+'</div><strong>'+(bot?.name??r.tier)+'</strong></div></div>'
-    +'<div class="battle-message" role="status" aria-live="polite"><strong>'+stateLabel+'</strong><p>'+commentary+'</p>'+payout+'</div><div class="duel-progress"><div class="progress-label"><span>'+r.name+' · '+Math.min(s.rivalWins[i],r.goal)+' / '+r.goal+' Siege</span><strong>Serie: '+num(s.streak)+'</strong></div>'+progress(s.rivalWins[i],r.goal,'Gegnerfortschritt')+'</div></div>';
-}
-function choiceGrid(){
-  return '<div class="choice-title"><h2>Wähle deine Figur</h2><span class="keyboard-hint">Tasten <kbd>1</kbd>–<kbd>5</kbd></span></div>'
-    +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked||matchFinished(s.match))+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong><small class="choice-rule"><span>Schlägt</span>'+Object.keys(f.beats).map(j=>FIGURES[j].name).join(' · ')+'</small></button>').join('')+'</div>';
-}
-function matchControls(){
-  const m=s.match, mode=m?(m.mode||'casual'):'free', available=unlocked(s,1), cupAvailable=unlocked(s,3);
-  const modes=[['free','Freies Spiel','match-exit',true],['casual','Best-of-5','match-start',available],['tournament','Championship','cup-start',cupAvailable]];
-  const selector='<div class="mode-switch" role="group" aria-label="Spielmodus">'+modes.map(([id,label,action,open])=>button(label,action,{class:'mode-option'+(mode===id?' selected':''),data:attr('aria-pressed',String(mode===id)),disabled:locked||!open||mode===id})).join('')+'</div>';
-  const locks=[!available?'Best-of-5: Level 3 · 5 Siege':'',!cupAvailable?'Championship: Level 10 · 25 Siege':''].filter(Boolean);
-  let status=mode==='free'?'Wähle einen Gegner und spiele einzelne Runden.':mode==='casual'?RIVALS[s.rival].name+' · Drei Siege entscheiden. Remis zählen nicht.':m.bot===3?'Turnier verloren · vorgemerkte RP verfallen':m.player===3&&cupFinal(m,s.rival)?'Championship gewonnen! · +'+cupFor(m).points+' RP':cupFor(m).stage.slice(0,cupFor(m).rivals.indexOf(s.rival)+(m.player===3?1:0)).reduce((sum,n)=>sum+n,0)+' RP vorgemerkt · Auszahlung erst nach Gesamtsieg';
-  let actions='';
-  if(m&&matchFinished(m)){
-    if(mode==='tournament'&&m.player===3&&!cupFinal(m,s.rival))actions=button('Nächster Gegner','tournament-next',{class:'accent',disabled:locked});
-    else actions=button('Neues Match','match-replay',{class:'accent',disabled:locked});
-  }
-  return '<section class="match-controls" aria-label="Spielmodus und Matchfortschritt">'+selector+'<div class="mode-status"><small>'+status+'</small>'+(actions?'<div class="button-row">'+actions+'</div>':'')+'</div>'+(locks.length?'<small class="mode-locks">'+icon('lock')+' '+locks.join(' | ')+'</small>':'')+'</section>';
-}
-function tutorial(){
-  if(!showTutorial) return '';
-  return '<section class="tutorial glass"><div class="tutorial-icon">'+icon('help')+'</div><div><h2>Dein erstes Duell</h2><p>Tippe auf eine Figur. Jede schlägt zwei andere und verliert gegen zwei. Gleiche Figuren ergeben ein Unentschieden.</p><div class="button-row"><a class="button subtle" href="#regeln">Regeln ansehen</a>'+button('Überspringen','tutorial-done',{class:'text'})+'</div></div></section>';
-}
-function arena(){
-  return heading('Battle Arena','Schere, Stein, Papier, Echse, Spock.', '<button type="button" class="button subtle how" data-action="tutorial-show" aria-label="Kurzanleitung">'+icon('help')+' Kurzanleitung</button>')
-    +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="match-controls">'+matchControls()+'</div><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div>'
-    +'</section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+ ' Tagesmissionen · '+dailyTasks(s.progress.daily.day).filter((t,i)=>s.progress.daily.counts[i]>=t.goal).length+'/3</a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
-}
 function updateShopAffordability(){
   for(const u of UPGRADES){
     const card=$('[data-upgrade="'+u.id+'"]');if(!card)continue;
@@ -159,98 +97,16 @@ function updateShopAffordability(){
     if(shortfall.textContent!==value)shortfall.textContent=value;
   }
 }
-function renderStats(){
-  return heading('Statistiken','Deine Runden, Serien und dein Fortschritt in der Arena.')
-    +'<div id="stats-live">'+statsBody()+'</div>'+extendedStats();
-}
-function statsBody() {
-  return '<div class="grid stat-grid">'+metrics().map(([label,value,glyph])=>'<div class="glass stat-tile"><span>'+icon(glyph)+' '+label+'</span><strong>'+metricValue(value)+'</strong></div>').join('')+'</div>'
-    +'<div class="grid two"><section class="glass item"><h2>Siege pro Figur</h2>'+FIGURES.map((f,i)=>'<div class="record-row">'+smallArt(i)+'<span>'+f.name+'</span><strong>'+num(s.figureWins[i])+'</strong></div>').join('')+'<div class="record-row">'+icon('target')+'<span>Automatische Trainingsrunden</span><strong>'+num(s.trainingRounds)+'</strong></div></section>'
-    +'<section class="glass item"><h2>Letzte 50 Runden</h2>'+(s.recent.length?s.recent.slice(0,50).map(row=>'<div class="record-row"><span class="result-chip '+resultClass[row.result]+'">'+resultName[row.result]+'</span><span>'+FIGURES[row.player].name+' · '+FIGURES[row.bot].name+'</span><small>'+RIVALS[row.rival].name+'</small></div>').join(''):'<p>Deine Ergebnisse erscheinen nach der ersten Runde.</p>')+'</section></div>';
-}
-function renderAchievements(){
-  return heading('Erfolge',s.achievements.length+' von '+ACHIEVEMENTS.length+' Abzeichen freigeschaltet.')
-    +'<section class="glass achievement-progress">'+icon('medal')+progress(s.achievements.length,ACHIEVEMENTS.length,'Freigeschaltete Erfolge')+'<strong>'+s.achievements.length+' / '+ACHIEVEMENTS.length+'</strong></section>'
-    +'<div class="grid cards">'+ACHIEVEMENTS.map(([id,name,condition,reward,,glyph],i)=>{
-      const got=s.achievements.includes(id);
-      return '<article class="glass item achievement '+(got?'earned':'')+'"><div class="item-top"><span class="badge-glyph hue-'+glyph+' achievement-badge" style="--hue:'+((i*37+130)%360)+'">'+icon(glyph)+'</span><span class="tag">'+icon(got?'check':'lock')+(got?' Erreicht':' Offen')+'</span></div><h2>'+name+'</h2><p>'+condition+'</p><div class="coin-copy">'+icon('coin')+' '+num(reward)+' Coins</div></article>';
-    }).join('')+'</div>';
-}
-function table(headers,rows){
-  return '<div class="table-wrap"><table><thead><tr>'+headers.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'
-    +rows.map(row=>'<tr>'+row.map((cell,i)=>i===0?'<th scope="row">'+cell+'</th>':'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
-}
-function renderRules(){
-  const rules=FIGURES.flatMap((f,i)=>Object.entries(f.beats).map(([loser,rule])=>'<div class="glass rule" style="--fig:'+f.color+'">'+smallArt(i)+'<span><strong>'+f.name+'</strong> '+rule+'.</span>'+smallArt(Number(loser))+'</div>'));
-  const matrix=table(['Deine Figur',...FIGURES.map((f,i)=>smallArt(i)+'<span>'+f.name+'</span>')],FIGURES.map((f,i)=>[smallArt(i)+'<span>'+f.name+'</span>',...FIGURES.map((_,j)=>i===j?'<span class="matrix draw" aria-label="Unentschieden">=</span>':Object.hasOwn(f.beats,j)?'<span class="matrix win" aria-label="Sieg">+</span>':'<span class="matrix loss" aria-label="Niederlage">−</span>')]));
-  return heading('Spielregeln','Jede Figur gewinnt gegen zwei andere. Wählen beide dieselbe Figur, endet die Runde unentschieden.')
-    +'<section class="glass item rule-matrix"><h2>Welche Figur gewinnt?</h2><p>Links steht deine Figur, oben die des Gegners.</p>'+matrix+'<div class="legend"><span class="win">+ Sieg</span><span class="draw">= Unentschieden</span><span class="loss">− Niederlage</span></div></section>'
-    +'<section><h2 class="section-title">Alle zehn Duellregeln</h2><div class="grid two">'+rules.join('')+'</div></section>';
-}
-const personalRows=()=>[['Längste Siegesserie',num(s.bestStreak)+' Siege'],['Höchstes Level','Level '+levelInfo(s.xp).level],['Siege insgesamt',num(s.wins)],['Verdiente Battle Coins',num(s.earned)],...RIVALS.map((r,i)=>[r.name,num(s.rivalWins[i])+' Siege'])];
-function renderRanks(){
-  return heading('Rekorde','Deine persönlichen Arena-Rekorde.')
-    +'<section class="glass item"><h2>'+icon('trophy')+' Persönliche Rekorde</h2>'+table(['Rekord','Wert'],personalRows())+'</section>';
-}
-function select(label,action,names,value,max){
-  return '<label class="setting-row"><span>'+label+'</span><select data-option="'+action+'">'+names.slice(0,max+1).map((name,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';
-}
-function renderSettings(){
-  return heading('Einstellungen','Passe die Arena an und verwalte deinen Spielstand.')
-    +'<div class="grid two"><section class="glass item"><h2>Darstellung und Ton</h2><label class="setting-row"><span>Soundeffekte</span><input type="checkbox" class="toggle" data-option="sound" '+(s.settings.sound?'checked':'')+'></label>'
-    +'<label class="setting-row"><span>Animationen</span><input type="checkbox" class="toggle" data-option="motion" '+(s.settings.motion?'checked':'')+'></label>'
-    +select('Karten-Design','theme',THEMES,s.settings.theme,s.up.cards)+select('Kampfeffekt','fx',EFFECTS,s.settings.fx,s.up.fx)
-    +button('Kurzanleitung öffnen','tutorial-show',{class:'subtle'})+'</section>'
-
-    +'<section class="glass item"><h2>Spielstand</h2><p>'+(storageOK?'Dein Spielstand wird automatisch in diesem Browser gespeichert.':escapeHTML(storageWarning||'Lokales Speichern ist nicht verfügbar.'))+'</p><p>Lade eine JSON-Datei als Sicherung herunter. Du kannst sie auf einem anderen Gerät oder unter einer anderen Adresse wieder importieren.</p><div class="button-row">'
-    +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+button('Lokale Sicherung wiederherstellen','restore-backup',{class:'subtle'})+'</div>'+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
-}
 const primaryPages=['arena','upgrades','gegner'];
 const desktopPages=['challenges','profil'];
 const morePages=['challenges','profil','statistik','bestenliste','erfolge','regeln','einstellungen'];
-const matchLabel={casual:'Best-of-5',tournament:'Turnier'};
-const percent=row=>row.rounds?num(row.wins/row.rounds*100)+' %':'–';
-function rankCard(){
-  const p=s.progress,r=rankInfo(p.points),next=RANKS.find(x=>x[1]>p.points);
-  return '<section class="glass item rank-card" style="--rank:'+r[2]+'"><div class="rank-emblem">'+icon('medal')+'</div><div><h2>'+r[0]+'</h2><p>'+num(p.points)+' RP · ' +p.rankWins+' Turniersiege / '+p.rankLosses+' gescheiterte Läufe</p>'+ (next?progress(p.points-r[1],next[1]-r[1],'Fortschritt zu '+next[0])+'<small>'+num(next[1]-p.points)+' RP bis '+next[0]+'</small>':'<small>Höchster Rang erreicht</small>')+'</div></section>';
-}
-function renderChallenges(){
-  const p=s.progress,tasks=dailyTasks(p.daily.day),m=s.match;
-  const missionName=t=>t.kind==='round'?'Spiele '+t.goal+' Runden':t.kind==='win'?'Gewinne '+t.goal+' Runden':t.kind==='variety'?'Gewinne mit allen fünf Figuren':'Gewinne '+t.goal+'-mal mit '+FIGURES[t.figure].name;
-  const missions=(list,counts,cls)=>'<div class="mission-grid">'+list.map((t,i)=>'<div class="'+cls+'"><div class="progress-label"><strong>'+missionName(t)+'</strong><span>'+counts[i]+' / '+t.goal+'</span></div>'+progress(counts[i],t.goal,missionName(t))+'<small>'+(counts[i]===t.goal?'✓ Abgeschlossen · ':'')+'+'+t.coins+' Coins · +'+t.xp+' XP</small></div>').join('')+'</div>';
-  const cups=Object.entries(CUPS).map(([id,c])=>{
-    const active=m?.mode==='tournament'&&(m.cup||'classic')===id;
-    const ongoing=active&&tournamentActive(s);
-    return '<section class="glass item cup-card"><h2>'+icon('trophy')+' Arena Championship · '+c.name+'</h2><p>'+c.rivals.length+' Best-of-5-Matches ohne Niederlage · '+c.coins+' Coins · '+c.xp+' XP · '+c.points+' RP bei Gesamtsieg. Abzug bei Niederlage/Abbruch: '+c.loss+' RP.</p><div class="cup-track">'+c.rivals.map((ri,i)=>{const r=RIVALS[ri];return '<div class="cup-step" style="--rival:'+r.color+'">'+art('rival-'+ri)+'<strong>'+r.name+'</strong><small>'+(active?(i<c.rivals.indexOf(s.rival)||ri===s.rival&&m.player===3?'✓ Gewonnen':ri===s.rival?m.bot===3?'Verloren':'Aktuell':'Offen'):'Etappe '+(i+1))+' · '+c.stage[i]+' RP</small></div>';}).join('')+'</div><p>Finalbonus: '+c.bonus+' RP · Freischaltung: '+RIVALS[c.unlock].name+'</p>'+(ongoing?'<a class="button accent full" href="#arena">Turnier fortsetzen</a>':button('Turnier starten','cup-start',{class:'accent full',data:attr('data-id',id),disabled:!unlocked(s,c.unlock)||locked}))+'</section>';
-  }).join('');
-  return heading('Missionen','Tages- und Wochenmissionen · Rangpunkte nur im Turnier.')
-    +'<section class="glass item"><h2>'+icon('target')+' Tagesmissionen</h2><p>Wechsel um Mitternacht · automatische Auszahlung · '+p.daily.day+'</p>'+missions(tasks,p.daily.counts,'mission')+'</section>'
-    +'<section class="glass item"><h2>Wochenmissionen</h2><p>Neue Aufgaben jeden Montag · Woche ab '+p.weekly.week+'</p>'+missions(WEEKLY_TASKS,p.weekly.counts,'weekly-mission')+'</section>'+rankCard()+cups;
-}
-function renderProfile(){
-  const p=s.progress,profile=p.profile,rank=rankInfo(p.points);
-  const title=COSMETICS.title.find(([id])=>id===profile.title)[1];
-  const options=(key,label)=>'<section class="glass item"><h2>'+label+'</h2><div class="cosmetic-grid">'+COSMETICS[key].map(([id,name,check,condition])=>'<button type="button" class="cosmetic '+(profile[key]===id?'selected':'')+'" data-action="cosmetic" '+attr('data-id',key+':'+id)+' aria-pressed="'+(profile[key]===id)+'" '+(!check(s)?'disabled':'')+'>'+(key==='avatar'?art(id):key==='frame'?'<span class="avatar-frame frame-'+id+'">'+art('crest')+'</span>':icon('medal'))+'<strong>'+name+'</strong><small>'+(!check(s)?'🔒 '+condition:profile[key]===id?'Ausgewählt':'Freigeschaltet')+'</small></button>').join('')+'</div></section>';
-  return heading('Spielerprofil','Dein persönlicher Look. Alle Freischaltungen bleiben lokal.')
-    +'<section class="glass item profile-card"><div class="avatar-frame frame-'+profile.frame+'">'+art(profile.avatar)+'</div><div><h2>'+escapeHTML(profile.name)+'</h2><p>'+title+' · <span style="color:'+rank[2]+'">'+rank[0]+'</span> · Level '+levelInfo(s.xp).level+' · Prestige '+p.prestige+'</p><label for="profile-name">Spielername</label><div class="button-row"><input id="profile-name" type="text" maxlength="24" '+attr('value',profile.name)+'>'+button('Speichern','profile-name',{class:'accent'})+'</div></div></section>'+rankCard()+options('avatar','Avatare')+options('title','Titel')+options('frame','Profilrahmen');
-}
-function extendedStats(){
-  const p=s.progress;
-  const stats=(rows,names)=>table(['Name','Runden','Siege','N / U','Winrate'],rows.map((row,i)=>[names[i],num(row.rounds),num(row.wins),num(row.losses)+' / '+num(row.draws),percent(row)]));
-  const ranked=p.matchHistory.filter(m=>m.mode==='tournament'&&(!m.won||cupFinal(m,m.rival))).slice(0,10);
-  const trend=ranked.length?'<p>Letzte '+ranked.length+' Turnierläufe: '+num(ranked.filter(m=>m.won).length/ranked.length*100)+' % Siege · '+(ranked.reduce((n,m)=>n+m.delta,0)>0?'+':'')+num(ranked.reduce((n,m)=>n+m.delta,0))+' RP netto · Bestwert '+num(p.peak)+' RP</p>':'<p>Spiele Turniere, um deinen Leistungstrend zu sehen.</p>';
-  const history=p.matchHistory.length?table(['Modus / Gegner','Ergebnis','Stand','RP','Datum'],p.matchHistory.map(m=>[matchLabel[m.mode]+' / '+RIVALS[m.rival].name,m.won?'Sieg':m.forfeit?'Abbruch':'Niederlage',m.player+' : '+m.bot,m.delta>0?'+'+m.delta:String(m.delta),new Date(m.at).toLocaleDateString('de-DE')])):'<p>Noch keine Matches seit v1.2.</p>';
-  const buckets=Array.from({length:Math.ceil(s.recent.length/20)},(_,i)=>s.recent.slice(i*20,i*20+20)).reverse();
-  const trendChart='<section class="glass item"><h2>Winrate · letzte '+s.recent.length+' Runden</h2>'+buckets.map((b,i)=>'<div class="trend-row"><span>Block '+(i+1)+'</span>'+progress(b.filter(r=>r.result===1).length,b.length,'Siege')+'<strong>'+num(100*b.filter(r=>r.result===1).length/b.length)+' %</strong></div>').join('')+(buckets.length?'':'<p>Noch keine Runden.</p>')+'</section>';
-  const preferred=p.figureStats.reduce((best,row,i)=>row.rounds>p.figureStats[best].rounds?i:best,0);
-  const best=p.figureStats.reduce((best,row,i)=>row.rounds&&(!p.figureStats[best].rounds||row.wins/row.rounds>p.figureStats[best].wins/p.figureStats[best].rounds)?i:best,0);
-  return trendChart+'<section class="glass item"><h2>Gegneranalyse · seit v1.2</h2>'+stats(p.rivalStats,RIVALS.map(r=>r.name))+'</section><section class="glass item"><h2>Figurenanalyse · seit v1.2</h2><p>Häufigste Figur: '+(p.figureStats[preferred].rounds?FIGURES[preferred].name:'–')+' · Beste Winrate: '+(p.figureStats[best].rounds?FIGURES[best].name+' ('+percent(p.figureStats[best])+')':'–')+'</p>'+stats(p.figureStats,FIGURES.map(f=>f.name))+'</section>'+rankCard()+'<section class="glass item"><h2>Matchhistorie (letzte 40)</h2>'+trend+history+'</section>';
-}
 function renderMore(){
   const groups=[['Fortschritt',['challenges','profil','erfolge']],['Analyse',['statistik','bestenliste']],['Spiel & System',['regeln','einstellungen']]];
   return heading('Mehr','Deine Arena auf einen Blick.')+groups.map(([label,ids])=>'<section class="more-section"><h2>'+label+'</h2><div class="grid two">'+ids.map(id=>'<a class="glass item more-link" href="#'+id+'">'+icon(pages[id][1])+' '+pages[id][0]+'<span aria-hidden="true">›</span></a>').join('')+'</div></section>').join('');
 }
-const views={arena,upgrades:()=>renderShop(s,buyQuantity),gegner:()=>renderRivals(s),statistik:renderStats,bestenliste:renderRanks,erfolge:renderAchievements,regeln:renderRules,einstellungen:renderSettings,mehr:renderMore,challenges:renderChallenges,profil:renderProfile};
+const arenaView=()=>createArenaView({s,last,stage,locked,showTutorial});
+const duel=()=>arenaView().duel(),matchControls=()=>arenaView().matchControls();
+const views={arena:()=>arenaView().arena(),upgrades:()=>renderShop(s,buyQuantity),gegner:()=>renderRivals(s),statistik:()=>renderStats(s),bestenliste:()=>renderRanks(s),erfolge:()=>renderAchievements(s),regeln:renderRules,einstellungen:()=>renderSettings(s,storageOK,storageWarning),mehr:renderMore,challenges:()=>renderChallenges(s,locked),profil:()=>renderProfile(s)};
 function renderView(preserve=true) {
   const active=document.activeElement;
   const action=preserve?active?.dataset.action:undefined, id=active?.dataset.id, move=active?.dataset.move;
@@ -300,7 +156,7 @@ function refreshArena(){
 }
 function updateArenaScore(){
   const nodes=[...$('#small-score').querySelectorAll('dd')];
-  summaryMetrics().forEach(([,value],i)=>{
+  summaryMetrics(s).forEach(([,value],i)=>{
     const text=metricValue(value);
     if(nodes[i].textContent!==text) nodes[i].textContent=text;
   });
@@ -496,7 +352,7 @@ setInterval(()=>{
     const best=controls.querySelector('[data-action="match-start"]'), cup=controls.querySelector('[data-action="cup-start"]');
     if((best&&best.disabled!==(locked||!unlocked(s,1)||best.getAttribute('aria-pressed')==='true'))||(cup&&cup.disabled!==(locked||!unlocked(s,3)||cup.getAttribute('aria-pressed')==='true'))) controls.innerHTML=next;
   }
-  if(page==='statistik'){const node=$('#stats-live'),next=statsBody();if(node.innerHTML!==next)node.innerHTML=next;}
+  if(page==='statistik'){const node=$('#stats-live'),next=statsBody(s);if(node.innerHTML!==next)node.innerHTML=next;}
   if(page==='upgrades'&&(result.passive||result.trained)) updateShopAffordability();
   if(result.achievements.length){announce(result.achievements.join(' · ')); if(page==='erfolge') renderView();}
   if(Date.now()-lastPersist>=5000) persist();
