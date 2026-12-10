@@ -91,5 +91,18 @@ try{
   await page.locator('[data-action="buy-quantity"][data-id="5"]').click();
   assert.equal(await page.locator('[data-action="buy-quantity"][data-id="5"]').getAttribute('aria-pressed'),'true');
   await page.goto(url+'#arena');
+  await page.locator('#choices button').first().waitFor();
+  const oldRounds=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('rpsls-arena-v1'));return s.wins+s.losses+s.draws;});
+  await page.locator('#choices button').first().focus();
+  await page.keyboard.press('1');
+  await page.waitForFunction(old=>{const s=JSON.parse(localStorage.getItem('rpsls-arena-v1'));return s.wins+s.losses+s.draws===old+1;},oldRounds);
+  await page.locator('.duel.revealed').waitFor();
+  assert.equal(await page.locator('#choices button').first().evaluate(el=>el===document.activeElement),true);
+  await page.goto(url+'#statistik');
+  await page.locator('[data-live-metric]').first().waitFor();
+  await page.evaluate(()=>{window.__statNode=document.querySelector('[data-live-metric]');});
+  await page.waitForTimeout(1200);
+  assert.ok(await page.evaluate(()=>window.__statNode===document.querySelector('[data-live-metric]')),'live metrics must not replace DOM nodes');
+  await page.goto(url+'#arena');
   assert.deepEqual(errors,[]);console.log('Browser smoke: mobile + desktop, profile, tournament-only rank, stats, persistence passed');
 }finally{await browser?.close();server.kill();}
