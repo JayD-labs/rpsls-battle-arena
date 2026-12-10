@@ -12,11 +12,11 @@ test('alle 25 Paare stimmen mit den zehn RPSLS-Regeln überein',()=>{
 
 test('alle Gegnerstrategien wählen gültige Züge und treffen sinnvolle Konter',()=>{
   assert.deepEqual(Array.from({length:5},(_,i)=>chooseRival(0,[],()=>i/5)),[0,1,2,3,4]);
-  for(let tier=1;tier<4;tier++){
+  for(let tier=1;tier<RIVALS.length;tier++){
     const constant=Array(40).fill(1);
     assert.equal(outcome(chooseRival(tier,constant,()=>.6),1),1);
     const sequence=Array.from({length:79},(_,i)=>i%5);
-    if(tier>=2) assert.equal(outcome(chooseRival(tier,sequence,()=>.6),4),1);
+    if(tier>=2&&tier<=3) assert.equal(outcome(chooseRival(tier,sequence,()=>.6),4),1);
     for(const history of [[],[1,2,3],sequence,constant]){
       for(const draw of [0,.08,.2,.4,.6,.87,.999]){
         const move=chooseRival(tier,history,()=>draw);
@@ -44,7 +44,7 @@ test('Runden, Auszahlung, Level, Serien und Gegnerfreischaltung bleiben konsiste
   assert.equal(s.draws,1);assert.equal(s.losses,1);assert.equal(s.streak,0);assert.equal(s.bestStreak,record);
 });
 
-test('alle acht Upgrades, steigende Kosten, Voraussetzungen und Kaufgrenzen',()=>{
+test('alle Upgrades, steigende Kosten, Voraussetzungen und Kaufgrenzen',()=>{
   const s=fresh();
   assert.equal(buy(s,'coin'),false);
   s.coins=5e8;
@@ -64,8 +64,8 @@ test('alle acht Upgrades, steigende Kosten, Voraussetzungen und Kaufgrenzen',()=
 
 test('alle Abzeichen lösen aus und jedes zahlt nur einmal aus',()=>{
   const s=fresh();
-  Object.assign(s,{wins:1000,earned:10000,xp:50000,draws:20,bestStreak:10,passiveEarned:500,trainingRounds:25,rivalWins:[5,8,12,15],figureWins:[1,1,1,1,1]});
-  Object.assign(s.up,{cards:3,training:6,boost:2});
+  Object.assign(s,{wins:5000,earned:10000,xp:50000,draws:20,bestStreak:10,passiveEarned:500,trainingRounds:25,rivalWins:RIVALS.map(r=>r.goal),figureWins:[1,1,1,1,1]});
+  Object.assign(s.up,{cards:3,training:6,boost:2});s.progress.weeklyCompleted=10;s.progress.prestige=1;
   const result=milestones(s);
   assert.equal(result.length,ACHIEVEMENTS.length);
   assert.ok(result.length>=20);
@@ -82,9 +82,9 @@ test('passive Produktion, Offline-Grenze und unabhängiges Auto-Training',()=>{
   assert.equal(advance(s,s.lastAt).passive,0);
   assert.equal(s.playtime,0);
   let samples=0;
-  for(let i=0;i<4;i++) result=advance(s,s.lastAt+15000,true,()=>++samples===1?0:.45);
+  for(let i=0;i<3;i++) result=advance(s,s.lastAt+15000,true,()=>++samples===1?0:.45);
   assert.equal(result.trained,1);assert.equal(samples,2);assert.equal(s.trainingRounds,1);
-  assert.equal(s.wins,0);assert.equal(s.xp,3);assert.equal(s.playtime,60);
+  assert.equal(s.wins,0);assert.equal(s.xp,4);assert.equal(s.playtime,45);
 });
 
 test('Speicherformat, ungültige Daten und JSON-Rundreise',()=>{
