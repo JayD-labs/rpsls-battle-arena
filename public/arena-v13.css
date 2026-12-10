@@ -33,3 +33,8 @@
  .opponent[data-active=true]{border-color:#75e8cc}
 }
 @media(max-width:360px){.shop-grid{grid-template-columns:minmax(0,1fr)}.choice-rule{font-size:.59rem}}
+
+.buy-quantity{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.buy-quantity .button{flex:1;min-width:0}
+.duel-progress .progress-label{font-size:.77rem;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){.hud-lvl .xp-copy{font-size:.58rem}.duel .battle-message{min-height:84px}}
