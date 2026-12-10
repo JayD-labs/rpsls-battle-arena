@@ -75,5 +75,19 @@ try{
     if(width<=700)assert.ok(await page.locator('#nav a:visible').first().evaluate(el=>el.getBoundingClientRect().height>=44));
   }
   await page.setViewportSize({width:1280,height:900});assert.equal(await page.locator('#nav a:visible').count(),6);
+  await page.goto(url+'#arena');
+  await page.locator('.duel-progress').waitFor();
+  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).wins);
+  const secondary=await page.context().newPage();
+  await secondary.goto(url+'#arena');
+  await secondary.locator('#save-warning').waitFor({state:'visible'});
+  assert.match(await secondary.locator('#save-warning').textContent(),/schreibgeschützt/);
+  await secondary.locator('[data-move="0"]').click();
+  assert.equal(await secondary.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).wins),before);
+  await secondary.close();
+  await page.goto(url+'#upgrades');
+  await page.locator('[data-action="buy-quantity"][data-id="5"]').click();
+  assert.equal(await page.locator('[data-action="buy-quantity"][data-id="5"]').getAttribute('aria-pressed'),'true');
+  await page.goto(url+'#arena');
   assert.deepEqual(errors,[]);console.log('Browser smoke: mobile + desktop, profile, tournament-only rank, stats, persistence passed');
 }finally{await browser?.close();server.kill();}
