@@ -5,7 +5,7 @@ import {$,num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resul
 import {renderShop} from './views/shop.js';
 import {renderRivals} from './views/rivals.js';
 import {createArenaView} from './views/arena.js';
-import {renderStats,statsBody,summaryMetrics,metricValue} from './views/stats.js';
+import {renderStats,metrics,summaryMetrics,metricValue} from './views/stats.js';
 import {renderChallenges,renderProfile} from './views/progress.js';
 import {renderAchievements,renderRules,renderRanks,renderSettings} from './views/misc.js';
 import {playSound,unlockSound} from './game/sound.js';
@@ -85,6 +85,7 @@ function header() {
   document.body.dataset.motion=motion()?'on':'off';
 }
 function updateShopAffordability(){
+  const prestigeControl=$('[data-action="prestige"]');if(prestigeControl)prestigeControl.disabled=!canPrestige(s);
   for(const u of UPGRADES){
     const card=$('[data-upgrade="'+u.id+'"]');if(!card)continue;
     const level=s.up[u.id], price=cost(u,level), complete=level===u.max, blocked=u.requires&&!s.up[u.requires];
@@ -155,6 +156,7 @@ function refreshArena(){
   if(completed && current>=goal) completed.textContent='Gegner bezwungen';
 }
 function updateArenaScore(){
+  const daily=$('[data-daily-progress]');if(daily){const value=dailyTasks(s.progress.daily.day).filter((t,i)=>s.progress.daily.counts[i]>=t.goal).length+'/3';if(daily.textContent!==value)daily.textContent=value;}
   const nodes=[...$('#small-score').querySelectorAll('dd')];
   summaryMetrics(s).forEach(([,value],i)=>{
     const text=metricValue(value);
@@ -180,7 +182,7 @@ async function move(i) {
     if(data.levels) banner.push('Level '+levelInfo(s.xp).level+' erreicht');
     if(data.defeated) banner.push(RIVALS[s.rival].name+' bezwungen');
     if(matchFinished(s.match)) banner.push(s.match.player===3?'Match gewonnen!':RIVALS[s.rival].name+' gewinnt das Match');
-    if(data.completedTasks.length)banner.push(data.completedTasks.length+' Tagesmission(en) abgeschlossen');
+    if(data.completedTasks.length)banner.push(data.completedTasks.length+' Mission(en) abgeschlossen');
     if(data.rankDelta)banner.push((data.rankDelta>0?'+':'')+data.rankDelta+' RP');
     if(data.tournamentBonus)banner.push('Championship gewonnen!');
     banner.push(...data.newRivals.map(r=>r.name+' freigeschaltet'),...data.achievements);
@@ -240,7 +242,7 @@ async function action(name,control) {
       updateFromStorage();
       const pointsBefore=s.progress.points;
       if(name==='match-start'&&!startMatch(s,'casual',s.rival))return announce('VEX ist noch nicht freigeschaltet.');
-      if(name==='cup-start'&&!startMatch(s,'tournament',0,Date.now(),control.dataset.id||'classic'))return announce('NOVA ist noch nicht freigeschaltet.');
+      if(name==='cup-start'&&!startMatch(s,'tournament',0,Date.now(),control.dataset.id||(unlocked(s,3)?'classic':'sprint')))return announce('Turnier noch nicht freigeschaltet.');
       if(name==='tournament-next'&&!nextTournament(s))return;
       if(name==='match-replay'&&!startMatch(s,s.match?.mode||'casual',s.rival,Date.now(),s.match?.cup||'classic'))return;
       if(name==='match-exit')exitMatch(s);
@@ -350,9 +352,12 @@ setInterval(()=>{
     const next=matchControls();
     // Only update when availability changes; retain keyboard focus on stable controls.
     const best=controls.querySelector('[data-action="match-start"]'), cup=controls.querySelector('[data-action="cup-start"]');
-    if((best&&best.disabled!==(locked||!unlocked(s,1)||best.getAttribute('aria-pressed')==='true'))||(cup&&cup.disabled!==(locked||!unlocked(s,3)||cup.getAttribute('aria-pressed')==='true'))) controls.innerHTML=next;
+    if((best&&best.disabled!==(locked||!unlocked(s,1)||best.getAttribute('aria-pressed')==='true'))||(cup&&cup.disabled!==(locked||!unlocked(s,1)||cup.getAttribute('aria-pressed')==='true'))) controls.innerHTML=next;
   }
-  if(page==='statistik'){const node=$('#stats-live'),next=statsBody(s);if(node.innerHTML!==next)node.innerHTML=next;}
+  if(page==='statistik'){
+    const nodes=[...document.querySelectorAll('[data-live-metric]')];metrics(s).forEach(([,value],i)=>{if(nodes[i]){const next=metricValue(value);if(nodes[i].textContent!==next)nodes[i].textContent=next;}});
+    const trained=$('[data-training-rounds]');if(trained&&trained.textContent!==num(s.trainingRounds))trained.textContent=num(s.trainingRounds);
+  }
   if(page==='upgrades'&&(result.passive||result.trained)) updateShopAffordability();
   if(result.achievements.length){announce(result.achievements.join(' · ')); if(page==='erfolge') renderView();}
   if(Date.now()-lastPersist>=5000) persist();
