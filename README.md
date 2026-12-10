@@ -30,3 +30,12 @@ Unter **Einstellungen → Spielstand herunterladen** speicherst du Fortschritt, 
 - Mobil: vier Navigationspunkte (Arena, Upgrades, Gegner, Mehr); Figurenauswahl zuerst und direkte Konterhinweise auf jeder Karte.
 - Rundenabrechnung: tatsächliche Coins inklusive Gegner-, Level- und Erfolgsbonus, sowie gesamte XP.
 - Best-of-5 gegen VEX nach der normalen Freischaltung (Level 3, 5 Siege): drei Siege entscheiden, Remis zählen nicht. Normale Rundenbelohnungen und Statistiken bleiben erhalten. Matchfortschritt wird lokal und im JSON gespeichert; alte Spielstände bleiben kompatibel. Ein Gegnerwechsel oder „Freies Spiel“ beendet das Match.
+
+## v1.2 – Progression & Challenges
+
+- Drei Tagesmissionen (Runden, Siege, wechselnde Figur), lokaler Tageswechsel, automatische Auszahlung von Coins und XP. Training zählt nicht.
+- Lokale Ranglisten-Best-of-5 gegen freigeschaltete KI-Gegner: +25/+30/+35/+40 RP bei Sieg, −15 RP bei Niederlage oder Abbruch, Untergrenze 0. Bronze bis Legende; kein Online-Ranking.
+- Arena Championship: nach NOVA-Freischaltung vier Best-of-5 in Folge; ein verlorenes Match beendet den Lauf. 500 Coins + 250 XP je Turniersieg.
+- Spielername, kosmetische Avatare, Titel und Rahmen; Freischaltung über Siege, Missionen, Rang oder Turnier.
+- Gegner- und Figurenstatistiken ab v1.2, Matchhistorie der letzten 40. Alte Gesamtstatistiken bleiben unverändert.
+- Lokaler Speicher und JSON bleiben kompatibel (Schema-Version 1 mit optionalem progress-Feld). Ein alter Spielstand beginnt die neuen Statistiken bei null. Alle Daten und die Uhr sind lokal, daher kein Manipulationsschutz oder kompetitives Online-Ranking.

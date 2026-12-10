@@ -105,8 +105,8 @@ test('Rundenbelohnung enthält jeden tatsächlich gutgeschriebenen Coin und XP',
     const r=play(s,0,2);
     assert.equal(r.rewards.total,s.coins-coins);
     assert.equal(r.xpTotal,s.xp-xp);
-    const {round,rival,level,achievements,total}=r.rewards;
-    assert.equal(round+rival+level+achievements,total);
+    const {round,rival,level,achievements,missions,tournament,total}=r.rewards;
+    assert.equal(round+rival+level+achievements+missions+tournament,total);
     if(i===4){assert.equal(round,17);assert.equal(rival,30);assert.ok(achievements>0);}
     if(i===5) assert.equal(rival,0);
   }
@@ -116,7 +116,7 @@ test('Rundenbelohnung enthält jeden tatsächlich gutgeschriebenen Coin und XP',
   }
   s.coins=1e10-1;
   const r=play(s,0,2);
-  assert.deepEqual(r.rewards,{round:1,rival:0,level:0,achievements:0,total:1});
+  assert.deepEqual(r.rewards,{round:1,rival:0,missions:0,tournament:0,level:0,achievements:0,total:1});
 });
 test('Best-of-5 gegen VEX: Freischaltung, Remis, Sieg, Ende und JSON-Rundreise',()=>{
   const s=fresh();

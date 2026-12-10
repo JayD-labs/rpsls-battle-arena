@@ -2,7 +2,7 @@ name: Arena CI
 on:
   pull_request:
   push:
-    branches: ['feature/v1.1-arena']
+    branches: ['feature/**']
 permissions:
   contents: read
 jobs:
@@ -15,5 +15,6 @@ jobs:
           node-version: '22'
       - run: node --check public/app.js
       - run: node --check public/engine.js
+      - run: node --check public/progression.js
       - run: npm test
       - run: npm run build
