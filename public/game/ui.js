@@ -11,3 +11,5 @@ export const progress=(value,max,label,extra='')=>'<progress '+attr('aria-label'
 export const button=(label,action,options={})=>'<button type="button" class="button '+(options.class??'')+'" data-action="'+action+'" '+(options.data??'')+(options.disabled?' disabled':'')+'>'+label+'</button>';
 export const resultName={1:'Sieg',0:'Unentschieden','-1':'Niederlage'};
 export const resultClass={1:'win',0:'draw','-1':'loss'};
+
+export const heading=(title,desc,actions='')=>'<div class="heading"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+actions+'</div>';
