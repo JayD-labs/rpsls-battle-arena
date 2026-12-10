@@ -48,3 +48,5 @@ test('legacy v1.2.1 shape restores without losing existing data',()=>{
   const raw={version:1,coins:2149,earned:2851,xp:1300,wins:39,losses:39,draws:17,streak:0,bestStreak:4,playtime:519,lastAt:now,reactorBuffer:0,trainingClock:0,trainingRounds:0,passiveEarned:5,rival:2,rivalWins:[5,8,2,0],figureWins:[10,8,7,6,8],history:[0,1,2],recent:[],achievements:['first'],up:{coin:3,xp:1,streak:1,idle:1,boost:1,training:0,cards:0,fx:0},settings:{sound:false,motion:true,tutorial:true,theme:0,fx:0}};
   const s=restore(raw,now);assert.equal(s.coins,2149);assert.equal(s.wins,39);assert.deepEqual(s.rivalWins,[5,8,2,0,0,0,0,0]);assert.equal(s.up.offline,0);assert.equal(s.progress.prestige,0);assert.equal(levelInfo(s.xp).level,7);
 });
+
+test('imported conflicting lifetime totals are bounded',()=>{const s=fresh(now);s.wins=4;s.rivalWins=[4,4,4,4];s.figureWins=[4,4,4,4,4];s.progress.rivalStats[0].wins=40;s.progress.rivalStats[1].wins=50;const r=restore(s,now);assert.equal(r.rivalWins.reduce((a,b)=>a+b,0),4);assert.equal(r.figureWins.reduce((a,b)=>a+b,0),4);assert.equal(r.progress.rivalStats.reduce((a,b)=>a+b.wins,0),4);assert.throws(()=>restore({...s,settings:[]},now));});
