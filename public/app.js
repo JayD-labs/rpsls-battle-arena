@@ -1,32 +1,19 @@
 import {dailyTasks,rankInfo,RANKS,COSMETICS,setProfile,STAGE_RP,CUP_RP,CUP_BONUS_RP,CUP_LOSS_RP} from './progression.js';
 import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,trainingSeconds,chooseRival,reason,play,buy,advance,startMatch,matchFinished,exitMatch,nextTournament,tournamentActive} from './engine.js';
 
-const $=(selector,root=document)=>root.querySelector(selector);
-const fmt=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
-const num=n=>fmt.format(n);
-const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const icon=name=>'<span class="icon" aria-hidden="true" style="--symbol:url(./art/i-'+name+'.png)"></span>';
-const art=(id,cls='')=>'<img class="'+cls+'" src="./art/'+id+'.png" alt="" width="112" height="112" draggable="false">';
-const smallArt=i=>art(FIGURES[i].id,'mini-art');
-const attr=(key,value)=>key+'="'+escapeHTML(value)+'"';
-const progress=(value,max,label,extra='')=>'<progress '+attr('aria-label',label)+' value="'+Math.min(max,value)+'" max="'+max+'" class="'+extra+'"></progress>';
-const button=(label,action,options={})=>'<button type="button" class="button '+(options.class??'')+'" data-action="'+action+'" '+(options.data??'')+(options.disabled?' disabled':'')+'>'+label+'</button>';
-const resultName={1:'Sieg',0:'Unentschieden','-1':'Niederlage'};
-const resultClass={1:'win',0:'draw','-1':'loss'};
-const KEY='rpsls-arena-v1';
+import {$,num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass} from './game/ui.js';
+import {playSound,unlockSound} from './game/sound.js';
+import {KEY,readSave,writeSave,readBackup} from './game/storage.js';
 const pages={
   arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],statistik:['Statistiken','chart'],
   bestenliste:['Bestenliste','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],challenges:['Missionen','target'],profil:['Profil','medal'],mehr:['Mehr','stack']
 };
-let storageOK=true, stored='';
-let s=fresh();
-try {
-  stored=localStorage.getItem(KEY)??'';
-  if(stored) s=restore(JSON.parse(stored));
-}catch{}
+let initial;
+try{initial=readSave(localStorage);}catch{initial={state:fresh(),raw:'',blocked:true,warning:'Lokaler Speicher ist nicht verfügbar.'};}
+let s=initial.state, stored=initial.raw, storageBlocked=initial.blocked, storageWarning=initial.warning, storageOK=!initial.blocked;
 let page='', locked=false;
 let last=null, stage='ready', pending=chooseRival(s.rival,s.history), showTutorial=!s.settings.tutorial;
-let audio, toastTimer, lastPersist=0, focusOnRoute=false;
+let toastTimer, lastPersist=0, focusOnRoute=false;
 const startBonus=advance(s,Date.now()).passive;
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const motion=()=>s.settings.motion&&!motionPreference.matches;
@@ -38,22 +25,39 @@ function announce(message) {
   toastTimer=setTimeout(()=>toast.classList.remove('visible'),4200);
 }
 function report(err){announce(err instanceof Error?err.message:'Die Aktion konnte nicht abgeschlossen werden.');}
-function persist() {
-  const snapshot=JSON.stringify(s);
-  try{localStorage.setItem(KEY,snapshot);stored=snapshot;storageOK=true;}catch{storageOK=false;}
+function saveWarning(message,block=false){
+  storageOK=false;storageWarning=message;
+  if(block)storageBlocked=true;
+  const warning=$('#save-warning');
+  if(warning){warning.textContent=message;warning.hidden=false;}
+}
+function persist(replace=false) {
   lastPersist=Date.now();
+  if(storageBlocked&&!replace)return false;
+  try{
+    const result=writeSave(localStorage,s,stored,{replace});
+    if(!result.ok){
+      saveWarning(result.conflict?'Ein anderer Tab hat den Spielstand geändert. Speichern pausiert. Exportiere deinen Fortschritt vor einem Neuladen.':'Spielstand beschädigt. Bitte Sicherung wiederherstellen oder importieren.',true);
+      return false;
+    }
+    stored=result.raw;storageOK=true;storageBlocked=false;storageWarning='';
+    const warning=$('#save-warning');if(warning)warning.hidden=true;
+    return true;
+  }catch{saveWarning('Lokales Speichern fehlgeschlagen. Bitte exportiere deinen Spielstand.');return false;}
 }
 function updateFromStorage(){
+  if(storageBlocked||locked)return;
   try{
     const raw=localStorage.getItem(KEY)??'';
-    if(raw && stored!==raw && !locked){
+    if(stored!==raw){
+      if(!raw){saveWarning('Spielstand wurde in einem anderen Tab entfernt. Speichern pausiert.',true);return;}
       const imported=restore(JSON.parse(raw));
       const newHistory=imported.history.join()!==s.history.join()||imported.rival!==s.rival||JSON.stringify(imported.match)!==JSON.stringify(s.match);
       s=imported;stored=raw;
       if(newHistory){pending=chooseRival(s.rival,s.history);last=null;stage='ready';}
       showTutorial=!s.settings.tutorial;
     }
-  }catch{}
+  }catch{saveWarning('Spielstand konnte nicht synchronisiert werden. Speichern pausiert.',true);}
 }
 function timeLabel(seconds) {
   const h=Math.floor(seconds/3600), m=Math.floor(seconds/60)%60;
@@ -198,8 +202,8 @@ function renderSettings(){
     +select('Karten-Design','theme',THEMES,s.settings.theme,s.up.cards)+select('Kampfeffekt','fx',EFFECTS,s.settings.fx,s.up.fx)
     +button('Kurzanleitung öffnen','tutorial-show',{class:'subtle'})+'</section>'
 
-    +'<section class="glass item"><h2>Spielstand</h2><p>'+(storageOK?'Dein Spielstand wird automatisch in diesem Browser gespeichert.':'Der Browser erlaubt momentan keine lokale Speicherung.')+'</p><p>Lade eine JSON-Datei als Sicherung herunter. Du kannst sie auf einem anderen Gerät oder unter einer anderen Adresse wieder importieren.</p><div class="button-row">'
-    +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+'</div>'+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
+    +'<section class="glass item"><h2>Spielstand</h2><p>'+(storageOK?'Dein Spielstand wird automatisch in diesem Browser gespeichert.':escapeHTML(storageWarning||'Lokales Speichern ist nicht verfügbar.'))+'</p><p>Lade eine JSON-Datei als Sicherung herunter. Du kannst sie auf einem anderen Gerät oder unter einer anderen Adresse wieder importieren.</p><div class="button-row">'
+    +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+button('Lokale Sicherung wiederherstellen','restore-backup',{class:'subtle'})+'</div>'+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
 }
 const primaryPages=['arena','upgrades','gegner'];
 const desktopPages=['challenges','profil'];
@@ -294,21 +298,6 @@ function updateArenaScore(){
     if(nodes[i].textContent!==text) nodes[i].textContent=text;
   });
 }
-function playSound(result) {
-  if(!s.settings.sound) return;
-  try {
-    audio??=new AudioContext();
-    audio.resume().catch(()=>{});
-    const notes=result===1?[392,523.25,659.25]:result===0?[330,392]:[294,220];
-    notes.forEach((f,i)=>{
-      const oscillator=audio.createOscillator(), gain=audio.createGain(), t=audio.currentTime+i*.088;
-      oscillator.type='triangle';oscillator.frequency.value=f;
-      gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.10,t+.014);
-      gain.gain.exponentialRampToValueAtTime(.0001,t+.19);
-      oscillator.connect(gain);gain.connect(audio.destination);oscillator.start(t);oscillator.stop(t+.20);
-    });
-  }catch{}
-}
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function move(i) {
   if(locked||page!=='arena') return;
@@ -317,7 +306,7 @@ async function move(i) {
   const bot=pending;
   advance(s,Date.now(),!document.hidden);
   locked=true;stage='rolling';refreshArena();
-  if(s.settings.sound) try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
+  if(s.settings.sound) unlockSound();
   const pause=delay(motion()?480:45);
   const banner=[];
   try {
@@ -335,7 +324,7 @@ async function move(i) {
     persist();
     await pause;
     stage='revealed';
-    playSound(last.result);
+    playSound(last.result,s.settings.sound);
   }catch(e){
     stage=last?'revealed':'ready';
     report(e);
@@ -365,7 +354,7 @@ function confirm(title,description,label,run,danger=false) {
 }
 function loadSave(next) {
   next.lastAt=Date.now();
-  s=next;last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;persist();renderView();
+  s=next;last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;try{stored=localStorage.getItem(KEY)??'';}catch{}const ok=persist(true);renderView();return ok;
 }
 function exportSave(){
   updateFromStorage();
@@ -426,9 +415,10 @@ async function action(name,control) {
   }
   if(name==='export') return exportSave();
   if(name==='import') return $('#import-file').click();
+  if(name==='restore-backup') return confirm('Sicherung wiederherstellen?','Der aktuelle Spielstand wird durch die letzte lokale Sicherung ersetzt.','Wiederherstellen',()=>{if(loadSave(readBackup(localStorage)))announce('Sicherung wiederhergestellt.');});
   if(name==='reset'){
     return confirm('Lokalen Spielstand zurücksetzen?','Coins, Upgrades und persönliche Rekorde in diesem Browser werden gelöscht.','Spielstand löschen',()=>{
-      loadSave(fresh());go('arena');announce('Neuer Spielstand erstellt.');
+      if(loadSave(fresh())){go('arena');announce('Neuer Spielstand erstellt.');}
     },true);
   }
 }
@@ -442,7 +432,7 @@ document.addEventListener('keydown',e=>{
 });
 $('#sound').addEventListener('click',()=>{
   s.settings.sound=!s.settings.sound;persist();header();
-  if(s.settings.sound) playSound(0);
+  if(s.settings.sound) playSound(0,s.settings.sound);
   if(page==='einstellungen') $('[data-option="sound"]').checked=s.settings.sound;
 });
 document.addEventListener('change',e=>{
@@ -451,7 +441,7 @@ document.addEventListener('change',e=>{
   if(option==='theme'||option==='fx') s.settings[option]=Number(e.target.value);
   else s.settings[option]=e.target.checked;
   persist();header();
-  if(option==='sound'&&s.settings.sound) playSound(0);
+  if(option==='sound'&&s.settings.sound) playSound(0,s.settings.sound);
 });
 $('#import-file').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';
@@ -459,7 +449,7 @@ $('#import-file').addEventListener('change',async e=>{
   try{
     if(file.size>100000) throw new Error('Die Spielstanddatei ist zu groß.');
     const restored=restore(JSON.parse(await file.text()));
-    confirm('Spielstand importieren?','Der importierte Spielstand ersetzt deinen aktuellen lokalen Fortschritt.','Importieren',()=>{loadSave(restored);announce('Spielstand importiert.');});
+    confirm('Spielstand importieren?','Der importierte Spielstand ersetzt deinen aktuellen lokalen Fortschritt.','Importieren',()=>{if(loadSave(restored))announce('Spielstand importiert.');});
   }catch(err){announce(err instanceof SyntaxError?'Die Datei enthält kein gültiges JSON.':err.message);}
 });
 window.addEventListener('hashchange',route);
@@ -498,4 +488,5 @@ setInterval(()=>{
 },1000);
 persist();
 route();
-if(startBonus) announce('Offline-Guthaben · +'+num(startBonus)+' Coins');
+if(storageWarning)saveWarning(storageWarning,storageBlocked);
+if(startBonus&&!storageWarning) announce('Offline-Guthaben · +'+num(startBonus)+' Coins');
