@@ -82,7 +82,7 @@ export function exitMatch(s,now=Date.now()) {
 export function startMatch(s,mode='casual',rival=1,now=Date.now(),cupId='classic') {
   if(!['casual','tournament'].includes(mode))return false;
   if(mode==='casual'&&!unlocked(s,1))return false;
-  if(mode==='tournament'){const cup=CUPS[cupId];if(!cup||!unlocked(s,cup.unlock))return false;rival=cup.rivals[0];}
+  if(mode==='tournament'){const cup=Object.hasOwn(CUPS,cupId)?CUPS[cupId]:null;if(!cup||!unlocked(s,cup.unlock))return false;rival=cup.rivals[0];}
   if(!Number.isInteger(rival)||rival<0||rival>=RIVALS.length||!unlocked(s,rival))return false;
   exitMatch(s,now);s.rival=rival;
   s.match={player:0,bot:0,draws:0,...(mode==='casual'?{}:{mode,...(cupId==='classic'?{}:{cup:cupId})})};return true;
@@ -181,10 +181,11 @@ export function advance(s,now,active=false,rng=Math.random) {
 }
 const integer=(value,max=LIMIT)=>Number.isFinite(value)?Math.min(max,Math.max(0,Math.floor(value))):0;
 export function restore(raw,now=Date.now()) {
-  if(!raw || raw.version!==1 || !raw.up || typeof raw.up!=='object' || Array.isArray(raw.up) || !raw.settings || typeof raw.settings!=='object') throw new Error('Das Dateiformat passt nicht zu diesem Spiel.');
+  if(!raw || Array.isArray(raw) || raw.version!==1 || !raw.up || typeof raw.up!=='object' || Array.isArray(raw.up) || !raw.settings || typeof raw.settings!=='object' || Array.isArray(raw.settings)) throw new Error('Das Dateiformat passt nicht zu diesem Spiel.');
   const s=fresh(now);
   for(const field of ['coins','earned','xp','wins','losses','draws','streak','bestStreak','trainingRounds','passiveEarned']) s[field]=integer(raw[field]);
   s.earned=Math.max(s.earned,s.coins);
+  s.passiveEarned=Math.min(s.earned,s.passiveEarned);
   s.bestStreak=Math.min(s.wins,Math.max(s.streak,s.bestStreak));
   s.streak=Math.min(s.bestStreak,s.streak);
   s.playtime=Math.min(LIMIT,Math.max(0,Number.isFinite(raw.playtime)?raw.playtime:0));
@@ -195,11 +196,12 @@ export function restore(raw,now=Date.now()) {
   s.history=Array.isArray(raw.history)?raw.history.filter(validMove).slice(-80):[];
   s.recent=Array.isArray(raw.recent)?raw.recent.filter(x=>x&&validMove(x.player)&&validMove(x.bot)&&Number.isInteger(x.rival)&&x.rival>=0&&x.rival<RIVALS.length&&Number.isFinite(x.at)).slice(0,200).map(x=>({player:x.player,bot:x.bot,rival:x.rival,at:x.at,result:outcome(x.player,x.bot)})):[];
   s.achievements=Array.isArray(raw.achievements)?[...new Set(raw.achievements.filter(id=>ACHIEVEMENTS.some(a=>a[0]===id)))]:[];
-  s.rivalWins=s.rivalWins.map((_,i)=>integer(raw.rivalWins?.[i],s.wins));
-  s.figureWins=s.figureWins.map((_,i)=>integer(raw.figureWins?.[i],s.wins));
+  const boundedWins=values=>{let left=s.wins;return values.map(value=>{const n=integer(value,left);left-=n;return n;});};
+  s.rivalWins=boundedWins(s.rivalWins.map((_,i)=>raw.rivalWins?.[i]));
+  s.figureWins=boundedWins(s.figureWins.map((_,i)=>raw.figureWins?.[i]));
   for(const u of UPGRADES) s.up[u.id]=integer(raw.up[u.id],u.max);
   if(!s.up.idle){s.up.boost=0;s.up.offline=0;}
-  s.rival=integer(raw.rival,RIVALS.length-1);
+  s.rival=Number.isInteger(raw.rival)&&raw.rival>=0&&raw.rival<RIVALS.length?raw.rival:0;
   if(!unlocked(s,s.rival)) s.rival=0;
   const m=raw.match;
   if(m && unlocked(s,s.rival) && ((m.mode==='tournament'&&(!m.cup||Object.hasOwn(CUPS,m.cup))&&unlocked(s,cupFor(m).unlock)&&cupFor(m).rivals.includes(s.rival))||(!m.mode&&unlocked(s,1))) && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
