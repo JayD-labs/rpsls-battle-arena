@@ -54,9 +54,20 @@ Unter **Einstellungen → Spielstand herunterladen** speicherst du Fortschritt, 
 ## V1.3 – Entwicklungsstand (noch nicht veröffentlicht)
 
 - Vollständige Roadmap: [72 Arbeitspunkte](docs/v1.3-backlog.md).
-- `public/game/`: Regeln, Gegner-KI, Upgrade-Konfiguration, DOM-Helfer, Sound, Spielstand und Tab-Sperre. `public/views/`: Shop und Gegneransicht. `engine.js` bleibt die kompatible öffentliche Spiel-API.
+- `public/game/`: Regeln, Gegner-KI, Upgrade-Konfiguration, DOM-Helfer, Sound, Spielstand und Tab-Sperre. `public/views/`: Arena, Shop, Gegner, Statistik, Profil/Missionen und weitere Ansichten. `engine.js` bleibt die kompatible öffentliche Spiel-API.
 - CSS-Einstieg `arena.css` lädt Basis, Progression, Mobile und V1.3-Erweiterungen in unveränderter Reihenfolge.
 - Der lokale Key und das JSON-Schema bleiben unverändert. Eine vorherige gültige Momentaufnahme wird unter `rpsls-arena-v1-backup` gespeichert. Bei beschädigtem Hauptspielstand wird automatisches Speichern pausiert; über Einstellungen kann eine Sicherung wiederhergestellt werden. Beim expliziten Ersetzen wird der beschädigte Rohstand separat aufbewahrt. Backup und Export sind lokal, kein Cloud-Schutz.
 - Importe und Wiederherstellungen starten Offline-Ertrag ab dem Importzeitpunkt; rückwirkende Erträge werden nicht mehrfach gutgeschrieben. Moderne Browser verwenden Web Locks für einen aktiven Schreiber pro Origin. Ältere Browser nutzen eine optimistische Konfliktprüfung, keine atomare Sperre.
 - Mehrfachkäufe (×1, ×5, maximal bezahlbar) und Best-of-5 gegen ausgewählte freigeschaltete Gegner. Kosmetik bleibt Einzelkauf. Best-of-5 wird weiterhin bei Level 3 und 5 Arena-Siegen freigeschaltet.
 - Keine Veröffentlichung aus diesem Entwicklungsbranch; erst nach vollständiger Abnahme und ausdrücklicher Freigabe.
+
+### Arena Evolution: V1.3.0 (Release-Kandidat, noch nicht live)
+
+- Acht Gegner: PULSE, VEX, ECHO, NOVA sowie SHIFT, MIRAGE, TITAN und OMEGA. Die vier neuen Gegner sind ab Level 14/18/22/28 und 60/110/180/300 Siegen erreichbar.
+- Championship: Sprint (2 Matches, 50 RP, kein RP-Verlust), Classic (4 Matches, 200 RP, bis zu 15 RP Verlust) und Elite (4 neue Gegner, 400 RP, bis zu 10 RP Verlust). Nur der vollständige Turniersieg zahlt RP aus. Classic-Regeln und bestehende Rangpunkte bleiben erhalten.
+- Prestige ab Level 25 und 10.000 Coins beim ersten Neustart: Coins und funktionale Upgrades werden nach Bestätigung zurückgesetzt, Level, Gegner, Rang, Rekorde und Kosmetik bleiben. Jedes Prestige erhöht Arena- und Reaktor-Coin-Ertrag dauerhaft um 12 Prozentpunkte.
+- Wochenmissionen ab Montag (lokale Gerätezeit), automatische Auszahlung, größere Rundehistorie (200 gespeichert, 50 sichtbar), zusätzliche Gegner-/Figurenstatistik, Winrate-Blöcke und Erfolge.
+- Reaktor-Upgrade Offline-Speicher erhöht das Limit von 4 auf bis zu 12 Stunden. Auto-Training 45 bis 15 Sekunden. Remis beenden eine Siegesserie nicht mehr; Niederlagen weiterhin schon.
+- App-Manifest und versionierter, beim Build erzeugter Service Worker ermöglichen nach erfolgreichem Erstaufruf Offline-Spiel auf unterstützten Browsern. Kein Cloud-Save; Installation optional. Der Build ist erforderlich, um den vollständigen Asset-Cache zu erzeugen.
+- Tests: `npm test`, `npm run build`, `node scripts/smoke.mjs`, `ARENA_BROWSER=webkit node scripts/smoke.mjs`, `node scripts/pwa-smoke.mjs` (Playwright wie in CI). WebKit ist kein Ersatz für die manuelle iPhone-Prüfung.
+- Vor der Live-Freigabe: JSON-Export des bestehenden Spielstands, vollständiger grüner CI-Lauf für den finalen Commit, mobile Sichtprüfung. Kein Merge/Deploy ohne Freigabe.
