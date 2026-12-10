@@ -1,9 +1,11 @@
 let audio;
-export function unlockSound(){try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}}
+const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
+export function suspendSound(){try{audio?.suspend().catch(()=>{});}catch{}}
+export function unlockSound(){try{audio??=new Audio();audio.resume().catch(()=>{});}catch{}}
 export function playSound(result,enabled) {
-  if(!enabled||document.hidden) return;
+  if(!enabled||document.hidden||!Audio) return;
   try {
-    audio??=new AudioContext();
+    audio??=new Audio();
     audio.resume().catch(()=>{});
     const notes=result===1?[392,523.25,659.25]:result===0?[330,392]:[294,220];
     notes.forEach((f,i)=>{
