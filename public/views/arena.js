@@ -22,8 +22,7 @@ function duel() {
   const stateLabel=stage==='rolling'?'Gegnerzug wird aufgedeckt':visible?resultName[last.result]:'Bereit zum Duell';
   const commentary=visible?reason(last.player,last.bot):stage==='rolling'?'Die Züge stehen fest.':'Wähle unten eine der fünf Figuren.';
   const rewards=last?.rewards;
-  const parts=visible?[['Runde',rewards.round],['Gegnerbonus',rewards.rival],['Missionen',rewards.missions],['Turnierbonus',rewards.tournament],['Levelbonus',rewards.level],['Erfolge',rewards.achievements]].filter(([,n],i)=>i===0||n>0):[];
-  const payout=visible?'<div class="payout">'+icon('coin')+' +'+num(rewards.total)+' Coins &nbsp; '+icon('bolt')+' +'+num(last.xpTotal)+' XP'+(parts.length>1?'<div class="reward-details">'+parts.map(([label,n])=>'<span>'+label+' +'+num(n)+'</span>').join(' · ')+'</div>':'')+'</div>':'<div class="payout payout-placeholder" aria-hidden="true">&nbsp;</div>';
+  const payout=visible?'<div class="payout">'+icon('coin')+' +'+num(rewards.total)+' Coins &nbsp; '+icon('bolt')+' +'+num(last.xpTotal)+' XP</div>':'<div class="payout payout-placeholder" aria-hidden="true">&nbsp;</div>';
   const match=s.match;
   const matchScore=match?'<div class="match-score"><span>Du '+match.player+' : '+match.bot+' '+r.name+'</span><span>'+(matchFinished(match)?(match.player===3?'Match gewonnen!':'Match verloren'):'Zuerst 3 Siege · Remis: '+num(match.draws))+'</span></div>':'';
   return '<div class="duel '+stage+' '+effect+'" data-fx="'+s.settings.fx+'" data-theme="'+s.settings.theme+'" style="--op:'+r.color+'">'
@@ -31,6 +30,11 @@ function duel() {
     +'<div class="fighters"><div class="fighter player"><div class="fighter-label">DU</div><div class="plinth" style="--fighter:'+(player?.color??'#79f0c6')+'">'+art(player?.id??s.progress.profile.avatar)+'</div><strong>'+(player?.name??escapeHTML(s.progress.profile.name))+'</strong></div>'
     +'<div class="versus" aria-hidden="true"><span>VS</span></div><div class="fighter enemy"><div class="fighter-label">'+r.name+'</div><div class="plinth" style="--fighter:'+(bot?.color??r.color)+'">'+art(bot?.id??('rival-'+i))+'</div><strong>'+(bot?.name??r.tier)+'</strong></div></div>'
     +'<div class="battle-message" role="status" aria-live="polite"><strong>'+stateLabel+'</strong><p>'+commentary+'</p>'+payout+'</div><div class="duel-progress"><div class="progress-label"><span>'+r.name+' · '+Math.min(s.rivalWins[i],r.goal)+' / '+r.goal+' Siege</span><strong>Serie: '+num(s.streak)+'</strong></div>'+progress(s.rivalWins[i],r.goal,'Gegnerfortschritt')+'</div></div>';
+}
+function rewardBreakdown(){
+  if(!last||stage!=='revealed')return '';
+  const r=last.rewards,parts=[['Runde',r.round],['Gegnerbonus',r.rival],['Missionen',r.missions],['Turnierbonus',r.tournament],['Levelbonus',r.level],['Erfolge',r.achievements]].filter(([,n],i)=>i===0||n>0);
+  return parts.length>1?'<details class="glass reward-breakdown"><summary>Belohnungen im Detail</summary><dl>'+parts.map(([label,n])=>'<div><dt>'+label+'</dt><dd>+'+num(n)+' Coins</dd></div>').join('')+'</dl></details>':'';
 }
 function choiceGrid(){
   return '<div class="choice-title"><h2>Wähle deine Figur</h2><span class="keyboard-hint">Tasten <kbd>1</kbd>–<kbd>5</kbd></span></div>'
@@ -56,8 +60,8 @@ function tutorial(){
 function arena(){
   return heading('Battle Arena','Schere, Stein, Papier, Echse, Spock.', '<button type="button" class="button subtle how" data-action="tutorial-show" aria-label="Kurzanleitung">'+icon('help')+' Kurzanleitung</button>')
     +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="match-controls">'+matchControls()+'</div><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div>'
-    +'</section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+ ' Tagesmissionen · <span data-daily-progress>'+dailyTasks(s.progress.daily.day).filter((t,i)=>s.progress.daily.counts[i]>=t.goal).length+'/3</span></a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
+    +'<div id="reward-breakdown">'+rewardBreakdown()+'</div></section><section class="quick-progression" aria-label="Schnellzugriff"><a href="#challenges">'+icon('target')+ ' Tagesmissionen · <span data-daily-progress>'+dailyTasks(s.progress.daily.day).filter((t,i)=>s.progress.daily.counts[i]>=t.goal).length+'/3</span></a><a href="#profil">'+icon('medal')+' Mein Profil</a></section>'+tutorial()+'</div>'+sideRival()+'<details class="glass score-side arena-detail" id="small-score"'+(matchMedia('(min-width: 901px)').matches?' open':'')+'><summary>'+icon('chart')+' Live-Scoreboard</summary>'+smallScore()+'</details></div>';
 }
 
-return {arena,duel,matchControls,choiceGrid};
+return {arena,duel,matchControls,choiceGrid,rewardBreakdown};
 }
