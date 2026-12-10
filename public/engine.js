@@ -105,7 +105,7 @@ export function chooseRival(tier, history, rng=Math.random) {
 export function fresh(now=Date.now()) {
   return {version:1,coins:0,earned:0,xp:0,wins:0,losses:0,draws:0,streak:0,bestStreak:0,
     playtime:0,lastAt:now,reactorBuffer:0,trainingClock:0,trainingRounds:0,passiveEarned:0,rival:0,
-    rivalWins:[0,0,0,0],figureWins:[0,0,0,0,0], history:[], recent:[], achievements:[],
+    match:null,rivalWins:[0,0,0,0],figureWins:[0,0,0,0,0], history:[], recent:[], achievements:[],
     up:Object.fromEntries(UPGRADES.map(u=>[u.id,0])),settings:{sound:false,motion:true,tutorial:false,theme:0,fx:0}};
 }
 export const rounds=s=>s.wins+s.losses+s.draws;
@@ -143,7 +143,16 @@ export function milestones(s) {
   }while(changed);
   return received;
 }
+export const matchFinished=m=>Boolean(m && (m.player>=3 || m.bot>=3));
+export function startMatch(s) {
+  if(!unlocked(s,1)) return false;
+  s.rival=1;
+  s.match={player:0,bot:0,draws:0};
+  return true;
+}
 export function play(s,player,bot,now=Date.now()) {
+  if(matchFinished(s.match)) throw new Error('Das Match ist beendet. Starte ein neues Match oder wechsle ins freie Spiel.');
+  const beforeCoins=s.coins, beforeXP=s.xp;
   const result=outcome(player,bot);
   const rival=RIVALS[s.rival];
   const unlockedBefore=RIVALS.map((_,i)=>unlocked(s,i));
@@ -160,9 +169,20 @@ export function play(s,player,bot,now=Date.now()) {
   const coins=Math.floor((result===1 ? 12+s.rival*3 : result===0 ? 4 : 2)*(1+.2*s.up.coin))
     +(result===1 && s.streak>=2 ? Math.min(s.streak,8)*(1+2*s.up.streak) : 0);
   const xp=Math.floor((result===1 ? 15+s.rival*3 : result===0 ? 8 : 5)*(1+.18*s.up.xp));
-  const levels=reward(s,coins+(defeated?30+s.rival*20:0),xp+(defeated?25+s.rival*15:0));
+  const rivalBonus=defeated?30+s.rival*20:0;
+  const levels=reward(s,coins+rivalBonus,xp+(defeated?25+s.rival*15:0));
+  const roundCoins=Math.min(coins,LIMIT-beforeCoins);
+  const rivalCoins=Math.min(rivalBonus,LIMIT-beforeCoins-roundCoins);
+  const levelCoins=s.coins-beforeCoins-roundCoins-rivalCoins;
+  const beforeAchievements=s.coins;
   const achievements=milestones(s);
-  return {result,coins,xp,levels,defeated,achievements,newRivals:RIVALS.filter((_,i)=>!unlockedBefore[i]&&unlocked(s,i))};
+  const rewards={round:roundCoins,rival:rivalCoins,level:levelCoins,achievements:s.coins-beforeAchievements,total:s.coins-beforeCoins};
+  if(s.match){
+    if(result===1) s.match.player++;
+    else if(result===-1) s.match.bot++;
+    else s.match.draws=Math.min(LIMIT,s.match.draws+1);
+  }
+  return {result,coins,xp,xpTotal:s.xp-beforeXP,rewards,levels,defeated,achievements,newRivals:RIVALS.filter((_,i)=>!unlockedBefore[i]&&unlocked(s,i))};
 }
 export function buy(s,id) {
   const u=UPGRADES.find(u=>u.id===id);
@@ -220,6 +240,11 @@ export function restore(raw,now=Date.now()) {
   if(!s.up.idle) s.up.boost=0;
   s.rival=integer(raw.rival,3);
   if(!unlocked(s,s.rival)) s.rival=0;
+  const m=raw.match;
+  if(s.rival===1 && m && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
+    m.player>=0 && m.player<=3 && m.bot>=0 && m.bot<=3 && !(m.player===3 && m.bot===3)){
+    s.match={player:m.player,bot:m.bot,draws:integer(m.draws)};
+  }
   s.settings={sound:raw.settings.sound===true,motion:raw.settings.motion!==false,tutorial:raw.settings.tutorial===true,theme:integer(raw.settings.theme,s.up.cards),fx:integer(raw.settings.fx,s.up.fx)};
   return s;
 }

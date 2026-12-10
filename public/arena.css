@@ -307,3 +307,28 @@ dialog::backdrop{background:#040912b8;backdrop-filter:blur(4px)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important;scroll-behavior:auto!important}
 }
+
+/* v1.1: compact navigation, readable figure rules and transparent rewards */
+nav .nav-more{display:none}
+.more-link{display:flex;align-items:center;gap:12px;min-height:56px;font-weight:700}
+.choice-rule{display:block;color:#d0dbe8;font-size:.72rem;line-height:1.2;text-align:center;max-width:100%;overflow-wrap:normal;padding:3px 2px}
+.reward-details{margin-top:4px;line-height:1.45;color:#c1cedf}
+.match-score{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;font-size:.8rem;color:#d5e6f4;padding:0 8px 4px}
+.match-score span:first-child{font-weight:800;color:#9af7d6}
+.match-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px 3px;flex-wrap:wrap}
+.match-controls strong,.match-controls small{display:block}
+.match-controls small{color:#acb9cc;margin-top:3px}
+.match-controls .button-row{margin:0}
+@media(max-width:700px){
+  nav{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}
+  nav .nav-secondary{display:none}
+  nav .nav-more{display:flex}
+  .choice-rule{font-size:.64rem;line-height:1.15;padding-inline:1px}
+  .choice{min-height:100px}
+  .choice-title{margin-top:3px}
+  .arena-board{display:flex;flex-direction:column;gap:7px}
+  #choices{order:-1}
+}
+@media(max-width:380px){
+  .choice-rule{font-size:.6rem}
+}
