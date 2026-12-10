@@ -134,15 +134,30 @@ export function play(s,player,bot,now=Date.now()) {
   const rewards={round:roundCoins,rival:rivalCoins,missions:missionCoins,tournament:tournamentCoins,level:levelCoins,achievements:s.coins-beforeAchievements,total:s.coins-beforeCoins};
   return {result,coins,xp,xpTotal:s.xp-beforeXP,rewards,levels,defeated,achievements,completedTasks,rankDelta,tournamentBonus,newRivals:RIVALS.filter((_,i)=>!unlockedBefore[i]&&unlocked(s,i))};
 }
-export function purchasePlan(s,id,quantity=1){
+// Fixed quantities are all-or-nothing. Only Maximum buys a partial quantity.
+export function purchaseQuote(s,id,quantity=1){
   const u=UPGRADES.find(u=>u.id===id);
-  if(!u||!Number.isInteger(quantity)||quantity<1||(u.requires&&!s.up[u.requires]))return {count:0,total:0};
+  if(!u||!Number.isInteger(quantity)||quantity<1)return {count:0,total:0,shortfall:0,reason:'invalid'};
+  const level=s.up[id], remaining=u.max-level;
+  if(remaining<=0)return {count:0,total:0,shortfall:0,reason:'complete'};
+  if(u.requires&&!s.up[u.requires])return {count:0,total:0,shortfall:0,reason:'locked'};
+  if(['cards','fx'].includes(id))quantity=1;
+  if(quantity!==100){
+    if(quantity>remaining)return {count:0,total:0,shortfall:0,reason:'limit',remaining};
+    const total=Array.from({length:quantity},(_,i)=>cost(u,level+i)).reduce((a,b)=>a+b,0);
+    return {count:quantity,total,shortfall:Math.max(0,total-s.coins),reason:total>s.coins?'funds':'ready'};
+  }
   let count=0,total=0;
-  for(let n=s.up[id];n<u.max&&count<quantity;n++){
+  for(let n=level;n<u.max;n++){
     const price=cost(u,n);if(total+price>s.coins)break;
     total+=price;count++;
   }
-  return {count,total};
+  if(!count)return {count:0,total:0,shortfall:Math.max(0,cost(u,level)-s.coins),reason:'funds'};
+  return {count,total,shortfall:0,reason:'ready'};
+}
+export function purchasePlan(s,id,quantity=1){
+  const quote=purchaseQuote(s,id,quantity);
+  return quote.reason==='ready'?{count:quote.count,total:quote.total}:{count:0,total:0};
 }
 export function buy(s,id,quantity=1) {
   const u=UPGRADES.find(u=>u.id===id);
