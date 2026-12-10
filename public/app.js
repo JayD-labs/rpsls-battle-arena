@@ -1,4 +1,4 @@
-import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,trainingSeconds,chooseRival,reason,play,buy,advance} from './engine.js';
+import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,trainingSeconds,chooseRival,reason,play,buy,advance,startMatch,matchFinished} from './engine.js';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const fmt=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
@@ -15,7 +15,7 @@ const resultClass={1:'win',0:'draw','-1':'loss'};
 const KEY='rpsls-arena-v1';
 const pages={
   arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],statistik:['Statistiken','chart'],
-  bestenliste:['Bestenliste','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings']
+  bestenliste:['Bestenliste','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],mehr:['Mehr','stack']
 };
 let storageOK=true, stored='';
 let s=fresh();
@@ -49,7 +49,7 @@ function updateFromStorage(){
       const imported=restore(JSON.parse(raw));
       const newHistory=imported.history.join()!==s.history.join()||imported.rival!==s.rival;
       s=imported;stored=raw;
-      if(newHistory) pending=chooseRival(s.rival,s.history);
+      if(newHistory){pending=chooseRival(s.rival,s.history);last=null;stage='ready';}
       showTutorial=!s.settings.tutorial;
     }
   }catch{}
@@ -98,16 +98,25 @@ function duel() {
   const effect=visible?resultClass[last.result]:'';
   const stateLabel=stage==='rolling'?'Gegnerzug wird aufgedeckt':visible?resultName[last.result]:'Bereit zum Duell';
   const commentary=visible?reason(last.player,last.bot):stage==='rolling'?'Die Züge stehen fest.':'Wähle unten eine der fünf Figuren.';
-  const payout=visible?'<div class="payout">'+icon('coin')+' +'+num(last.coins)+' &nbsp; '+icon('bolt')+' +'+num(last.xp)+' XP</div>':'';
+  const rewards=last?.rewards;
+  const parts=visible?[['Runde',rewards.round],['Gegnerbonus',rewards.rival],['Levelbonus',rewards.level],['Erfolge',rewards.achievements]].filter(([,n],i)=>i===0||n>0):[];
+  const payout=visible?'<div class="payout">'+icon('coin')+' +'+num(rewards.total)+' Coins &nbsp; '+icon('bolt')+' +'+num(last.xpTotal)+' XP<div class="reward-details">'+parts.map(([label,n])=>'<span>'+label+' +'+num(n)+'</span>').join(' · ')+'</div></div>':'';
+  const match=s.match;
+  const matchScore=match?'<div class="match-score"><span>Du '+match.player+' : '+match.bot+' VEX</span><span>'+(matchFinished(match)?(match.player===3?'Match gewonnen!':'Match verloren'):'Zuerst 3 Siege · Remis: '+num(match.draws))+'</span></div>':'';
   return '<div class="duel '+stage+' '+effect+'" data-fx="'+s.settings.fx+'" data-theme="'+s.settings.theme+'" style="--op:'+r.color+'">'
-    +'<div class="duel-top"><span><i class="live-dot"></i> FREIES SPIEL</span><span>RUNDE '+num(rounds(s)+(last&&stage!=='ready'?0:1))+'</span></div>'
+    +'<div class="duel-top"><span><i class="live-dot"></i> '+(match?'BEST-OF-5':'FREIES SPIEL')+'</span><span>'+(match?'VEX':'RUNDE '+num(rounds(s)+(last&&stage!=='ready'?0:1)))+'</span></div>'+matchScore
     +'<div class="fighters"><div class="fighter player"><div class="fighter-label">DU</div><div class="plinth" style="--fighter:'+(player?.color??'#79f0c6')+'">'+art(player?.id??'crest')+'</div><strong>'+(player?.name??'Herausforderer')+'</strong></div>'
     +'<div class="versus" aria-hidden="true"><span>VS</span></div><div class="fighter enemy"><div class="fighter-label">'+r.name+'</div><div class="plinth" style="--fighter:'+(bot?.color??r.color)+'">'+art(bot?.id??('rival-'+i))+'</div><strong>'+(bot?.name??r.tier)+'</strong></div></div>'
     +'<div class="battle-message" role="status" aria-live="polite"><strong>'+stateLabel+'</strong><p>'+commentary+'</p>'+payout+'</div></div>';
 }
 function choiceGrid(){
   return '<div class="choice-title"><h2>Wähle deine Figur</h2><span class="keyboard-hint">Tasten <kbd>1</kbd>–<kbd>5</kbd></span></div>'
-    +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked)+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong></button>').join('')+'</div>';
+    +'<div class="choices" data-theme="'+s.settings.theme+'">'+FIGURES.map((f,i)=>'<button type="button" class="choice" data-action="move" data-move="'+i+'" style="--fig:'+f.color+'" aria-keyshortcuts="'+(i+1)+'" aria-disabled="'+String(locked||matchFinished(s.match))+'"><kbd>'+(i+1)+'</kbd>'+art(f.id)+'<strong>'+f.name+'</strong><small class="choice-rule">Schlägt '+Object.keys(f.beats).map(j=>FIGURES[j].name).join(' &amp; ')+'</small></button>').join('')+'</div>';
+}
+function matchControls(){
+  const m=s.match, available=unlocked(s,1);
+  return '<div class="match-controls"><div><strong>Best-of-5 gegen VEX</strong><small>'+(available?'Drei Siege entscheiden. Unentschieden zählen nicht.':'Freischaltung: Level 3 und 5 Arena-Siege.')+'</small></div><div class="button-row">'
+    +(m?button('Freies Spiel','match-exit',{class:'subtle',disabled:locked})+ (matchFinished(m)?button('Revanche','match-start',{class:'accent',disabled:locked}):''):button('Match starten','match-start',{class:'accent',disabled:locked||!available}))+'</div></div>';
 }
 function tutorial(){
   if(!showTutorial) return '';
@@ -115,7 +124,7 @@ function tutorial(){
 }
 function arena(){
   return heading('Battle Arena','Schere, Stein, Papier, Echse, Spock.', '<button type="button" class="button subtle how" data-action="tutorial-show">'+icon('help')+' Kurzanleitung</button>')
-    +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div>'
+    +'<div class="arena-layout"><div class="arena-main"><section class="arena-board glass" aria-label="Duell"><div id="duel">'+duel()+'</div><div id="choices">'+choiceGrid()+'</div><div id="match-controls">'+matchControls()+'</div>'
     +'</section>'+tutorial()+'</div>'+sideRival()+'<aside class="glass score-side" id="small-score">'+smallScore()+'</aside></div>';
 }
 function renderShop(){
@@ -138,7 +147,7 @@ function renderRivals(){
   }).join('')+'</div>';
 }
 function renderStats(){
-  return heading('Statistiken','Deine Runden, Serien und dein Fortschritt im freien Spiel.')
+  return heading('Statistiken','Deine Runden, Serien und dein Fortschritt in der Arena.')
     +'<div id="stats-live">'+statsBody()+'</div>';
 }
 function statsBody() {
@@ -183,7 +192,12 @@ function renderSettings(){
     +'<section class="glass item"><h2>Spielstand</h2><p>'+(storageOK?'Dein Spielstand wird automatisch in diesem Browser gespeichert.':'Der Browser erlaubt momentan keine lokale Speicherung.')+'</p><p>Lade eine JSON-Datei als Sicherung herunter. Du kannst sie auf einem anderen Gerät oder unter einer anderen Adresse wieder importieren.</p><div class="button-row">'
     +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+'</div>'+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
 }
-const views={arena,upgrades:renderShop,gegner:renderRivals,statistik:renderStats,bestenliste:renderRanks,erfolge:renderAchievements,regeln:renderRules,einstellungen:renderSettings};
+const primaryPages=['arena','upgrades','gegner'];
+const morePages=['statistik','bestenliste','erfolge','regeln','einstellungen'];
+function renderMore(){
+  return heading('Mehr','Alle weiteren Spielbereiche.')+'<div class="grid two">'+morePages.map(id=>'<a class="glass item more-link" href="#'+id+'">'+icon(pages[id][1])+' '+pages[id][0]+'</a>').join('')+'</div>';
+}
+const views={arena,upgrades:renderShop,gegner:renderRivals,statistik:renderStats,bestenliste:renderRanks,erfolge:renderAchievements,regeln:renderRules,einstellungen:renderSettings,mehr:renderMore};
 function renderView(preserve=true) {
   const active=document.activeElement;
   const action=preserve?active?.dataset.action:undefined, id=active?.dataset.id, move=active?.dataset.move;
@@ -200,7 +214,7 @@ function route(){
   const next=Object.hasOwn(pages,hash)?hash:'arena';
   if(page===next) return;
   page=next;
-  $('#nav').innerHTML=Object.entries(pages).map(([id,[label,glyph]])=>'<a href="#'+id+'" '+(id===page?'aria-current="page"':'')+'>'+icon(glyph)+' '+label+'</a>').join('');
+  $('#nav').innerHTML=Object.entries(pages).map(([id,[label,glyph]])=>'<a class="'+(primaryPages.includes(id)?'nav-primary':id==='mehr'?'nav-more':'nav-secondary')+'" href="#'+id+'" '+(id===page?'aria-current="page"':id==='mehr'&&morePages.includes(page)?'aria-current="true"':'')+'>'+icon(glyph)+' '+label+'</a>').join('');
   renderView(false);
   if(focusOnRoute){window.scrollTo(0,0);$('#content').focus({preventScroll:true});}
   focusOnRoute=true;
@@ -216,7 +230,10 @@ function dismissTutorial(){
 function refreshArena(){
   if(page!=='arena') return;
   $('#duel').innerHTML=duel();
-  for(const control of $('#choices').querySelectorAll('button')) control.setAttribute('aria-disabled',String(locked));
+  for(const control of $('#choices').querySelectorAll('button')) control.setAttribute('aria-disabled',String(locked||matchFinished(s.match)));
+  const controls=$('#match-controls');
+  const next=matchControls();
+  if(controls.innerHTML!==next) controls.innerHTML=next;
   updateArenaScore();
   const active=$('#rival-side');
   const current=s.rivalWins[s.rival];
@@ -252,6 +269,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function move(i) {
   if(locked||page!=='arena') return;
   updateFromStorage();
+  if(matchFinished(s.match)){refreshArena();return;}
   const bot=pending;
   advance(s,Date.now(),!document.hidden);
   locked=true;stage='rolling';refreshArena();
@@ -264,6 +282,7 @@ async function move(i) {
     pending=chooseRival(s.rival,s.history);
     if(data.levels) banner.push('Level '+levelInfo(s.xp).level+' erreicht');
     if(data.defeated) banner.push(RIVALS[s.rival].name+' bezwungen');
+    if(matchFinished(s.match)) banner.push(s.match.player===3?'Match gewonnen!':'VEX gewinnt das Match');
     banner.push(...data.newRivals.map(r=>r.name+' freigeschaltet'),...data.achievements);
     if(showTutorial){showTutorial=false;s.settings.tutorial=true;$('.tutorial')?.remove();}
     persist();
@@ -315,6 +334,13 @@ function exportSave(){
 }
 async function action(name,control) {
   if(name==='move') return move(Number(control.dataset.move));
+  if(locked) return;
+  if(name==='match-start'||name==='match-exit'){
+    updateFromStorage();
+    if(name==='match-start' && !startMatch(s)) return announce('VEX ist noch nicht freigeschaltet.');
+    if(name==='match-exit') s.match=null;
+    last=null;stage='ready';pending=chooseRival(s.rival,s.history);persist();renderView();return;
+  }
   if(name==='tutorial-done') return dismissTutorial();
   if(name==='tutorial-show'){
     showTutorial=true;go('arena');
@@ -333,7 +359,7 @@ async function action(name,control) {
     if(locked) return;
     const i=Number(control.dataset.id);
     if(!unlocked(s,i)) return;
-    s.rival=i;pending=chooseRival(i,s.history);last=null;stage='ready';persist();go('arena');return;
+    s.rival=i;s.match=null;pending=chooseRival(i,s.history);last=null;stage='ready';persist();go('arena');return;
   }
   if(name==='export') return exportSave();
   if(name==='import') return $('#import-file').click();
@@ -392,7 +418,14 @@ setInterval(()=>{
   updateFromStorage();
   const result=advance(s,Date.now(),true);
   header();
-  if(page==='arena') updateArenaScore();
+  if(page==='arena'){
+    updateArenaScore();
+    const controls=$('#match-controls');
+    const next=matchControls();
+    // Only update when availability changes; retain keyboard focus on stable controls.
+    const start=controls.querySelector('[data-action="match-start"]');
+    if(start && start.disabled!==(locked||!unlocked(s,1))) controls.innerHTML=next;
+  }
   if(page==='statistik') $('#stats-live').innerHTML=statsBody();
   if(page==='upgrades'&&(result.passive||result.trained)) renderView();
   if(result.achievements.length){announce(result.achievements.join(' · ')); if(page==='erfolge') renderView();}

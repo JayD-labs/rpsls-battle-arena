@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,fresh,outcome,reason,chooseRival,buy,cost,play,advance,restore,milestones,unlocked,levelInfo,OFFLINE_LIMIT} from '../public/engine.js';
+import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,fresh,outcome,reason,chooseRival,buy,cost,play,advance,restore,milestones,unlocked,levelInfo,OFFLINE_LIMIT,startMatch,matchFinished} from '../public/engine.js';
 
 test('alle 25 Paare stimmen mit den zehn RPSLS-Regeln überein',()=>{
   const matrix=[[0,-1,1,1,-1],[1,0,-1,1,-1],[-1,1,0,-1,1],[-1,-1,1,0,1],[1,1,-1,-1,0]];
@@ -96,4 +96,50 @@ test('Speicherformat, ungültige Daten und JSON-Rundreise',()=>{
   const bad=restore({...s,coins:-3,rival:999,history:[2,8,'1',-1],up:{coin:999,idle:0,boost:9},settings:{theme:99},lastAt:now+1},now);
   assert.equal(bad.coins,0);assert.equal(bad.rival,0);assert.equal(bad.up.coin,10);
   assert.deepEqual(bad.history,[2]);assert.equal(bad.up.boost,0);assert.equal(bad.settings.theme,0);assert.equal(bad.lastAt,now);
+});
+
+test('Rundenbelohnung enthält jeden tatsächlich gutgeschriebenen Coin und XP',()=>{
+  const s=fresh();
+  for(let i=0;i<15;i++){
+    const coins=s.coins,xp=s.xp;
+    const r=play(s,0,2);
+    assert.equal(r.rewards.total,s.coins-coins);
+    assert.equal(r.xpTotal,s.xp-xp);
+    const {round,rival,level,achievements,total}=r.rewards;
+    assert.equal(round+rival+level+achievements,total);
+    if(i===4){assert.equal(round,17);assert.equal(rival,30);assert.ok(achievements>0);}
+    if(i===5) assert.equal(rival,0);
+  }
+  for(const bot of [0,1]){
+    const before=s.coins,r=play(s,0,bot);
+    assert.equal(r.rewards.total,s.coins-before);
+  }
+  s.coins=1e10-1;
+  const r=play(s,0,2);
+  assert.deepEqual(r.rewards,{round:1,rival:0,level:0,achievements:0,total:1});
+});
+test('Best-of-5 gegen VEX: Freischaltung, Remis, Sieg, Ende und JSON-Rundreise',()=>{
+  const s=fresh();
+  assert.equal(startMatch(s),false);
+  for(let i=0;i<15;i++) play(s,0,2);
+  assert.equal(startMatch(s),true);
+  assert.equal(s.rival,1);
+  play(s,0,0);play(s,0,2);play(s,0,1);
+  assert.deepEqual(s.match,{player:1,bot:1,draws:1});
+  assert.equal(matchFinished(s.match),false);
+  const restored=restore(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(restored.match,s.match);
+  play(restored,0,2);play(restored,0,2);
+  assert.equal(matchFinished(restored.match),true);
+  const before=restored.coins;
+  assert.throws(()=>play(restored,0,2));
+  assert.equal(restored.coins,before);
+  assert.equal(startMatch(restored),true);
+  assert.deepEqual(restored.match,{player:0,bot:0,draws:0});
+  for(let i=0;i<3;i++) play(restored,0,1);
+  assert.equal(matchFinished(restored.match),true);
+  assert.equal(restored.match.bot,3);
+  assert.equal(restore({...restored,match:{player:3,bot:3,draws:0}}).match,null);
+  const old={...restored};delete old.match;
+  assert.equal(restore(old).match,null);
 });
