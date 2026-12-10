@@ -26,3 +26,7 @@ export function recordRunRound(s,result){
   s.run[key]++;
   if(result===1)s.run.rivalWins[s.rival]++;
 }
+
+/** Read-only projections of canonical fields; do not persist a duplicate copy. */
+export const currentRun=s=>({coins:s.coins,xp:s.xp,upgrades:{...s.up},points:s.progress.points,streak:s.streak,...s.run,rivalWins:[...s.run.rivalWins]});
+export const lifetimeStatistics=s=>({wins:s.wins,losses:s.losses,draws:s.draws,earned:s.earned,playtime:s.playtime,bestStreak:s.bestStreak,highestLevel:s.lifetime.highestLevel,highestRankPoints:s.progress.peak,rivalWins:[...s.rivalWins],cups:s.progress.cups,achievements:[...s.achievements]});

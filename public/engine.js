@@ -57,7 +57,7 @@ export function levelInfo(xp) {
   return {level:n+1, current:xp-total(n), need:total(n+1)-total(n)};
 }
 const LIMIT=1e10;
-function credit(s,amount) {s.coins=Math.min(LIMIT,s.coins+amount);s.earned=Math.min(LIMIT,s.earned+amount);}
+function credit(s,amount) {const paid=Math.max(0,Math.min(LIMIT-s.coins,amount));s.coins+=paid;s.earned=Math.min(LIMIT,s.earned+paid);return paid;}
 function reward(s,coins,xp) {
   credit(s,coins);
   const before=levelInfo(s.xp).level;
@@ -181,13 +181,14 @@ export function buy(s,id,quantity=1) {
 }
 export function advance(s,now,active=false,rng=Math.random) {
   syncDaily(s.progress,now);
+  now=Math.max(now,s.lastAt);
   const elapsed=Math.max(0,Math.min(offlineLimit(s),(now-s.lastAt)/1000));
   s.lastAt=now;
   const foreground=active && elapsed<=20;
   const buffer=s.reactorBuffer+elapsed*production(s)/60;
-  const passive=Math.floor(buffer);
-  s.reactorBuffer=buffer-passive;
-  s.passiveEarned+=passive; credit(s,passive);
+  const available=Math.floor(buffer);
+  s.reactorBuffer=buffer-available;
+  const passive=credit(s,available);s.passiveEarned=Math.min(LIMIT,s.passiveEarned+passive);
   let trained=0;
   if(foreground){
     s.playtime+=elapsed;s.run.playtime+=elapsed;
@@ -207,6 +208,7 @@ export function advance(s,now,active=false,rng=Math.random) {
 const integer=(value,max=LIMIT)=>Number.isFinite(value)?Math.min(max,Math.max(0,Math.floor(value))):0;
 export function restore(raw,now=Date.now()) {
   if(!raw || Array.isArray(raw) || !supportedSave(raw) || !raw.up || typeof raw.up!=='object' || Array.isArray(raw.up) || !raw.settings || typeof raw.settings!=='object' || Array.isArray(raw.settings)) throw new Error('Das Dateiformat passt nicht zu diesem Spiel.');
+  if(raw.version===SAVE_VERSION&&['run','lifetime','prestigeData'].some(key=>!raw[key]||typeof raw[key]!=='object'||Array.isArray(raw[key])))throw new Error('Der V2-Spielstand ist unvollständig.');
   const s=fresh(now);
   for(const field of ['coins','earned','xp','wins','losses','draws','streak','bestStreak','trainingRounds','passiveEarned']) s[field]=integer(raw[field]);
   s.earned=Math.max(s.earned,s.coins);

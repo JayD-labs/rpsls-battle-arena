@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fresh,play,restore,startMatch,exitMatch,nextTournament,matchFinished,advance} from '../public/engine.js';
 import {dailyTasks,localDay,rankInfo,setProfile} from '../public/progression.js';
 const now=new Date(2026,11,10,12).getTime();
-const ready=()=>{const s=fresh(now);s.wins=30;s.xp=4000;return s;};
+const ready=()=>{const s=fresh(now);s.wins=30;s.run.wins=30;s.xp=4000;return s;};
 const win=(s,at=now)=>play(s,0,2,at);
 test('daily missions pay once, reset at local midnight and do not count auto-training',()=>{
   const s=fresh(now),tasks=dailyTasks(localDay(now));let bonus=0;

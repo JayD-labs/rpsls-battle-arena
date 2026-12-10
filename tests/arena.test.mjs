@@ -65,7 +65,7 @@ test('alle Upgrades, steigende Kosten, Voraussetzungen und Kaufgrenzen',()=>{
 test('alle Abzeichen lösen aus und jedes zahlt nur einmal aus',()=>{
   const s=fresh();
   Object.assign(s,{wins:5000,earned:10000,xp:50000,draws:20,bestStreak:10,passiveEarned:500,trainingRounds:25,rivalWins:RIVALS.map(r=>r.goal),figureWins:[1,1,1,1,1]});
-  Object.assign(s.up,{cards:3,training:6,boost:2});s.progress.weeklyCompleted=10;s.progress.prestige=1;
+  Object.assign(s.up,{cards:3,training:6,boost:2});s.progress.weeklyCompleted=10;s.progress.prestige=100;s.run.wins=s.wins;s.run.rivalWins=RIVALS.map(r=>r.goal);
   const result=milestones(s);
   assert.equal(result.length,ACHIEVEMENTS.length);
   assert.ok(result.length>=20);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 (unreleased)
+
+- Full prestige run reset with permanent coin and XP multipliers, history and separate lifetime counters.
+- Five prestige rivals, three prestige championships and eight cosmetic milestones.
+- Standalone Prestige dashboard, safe migration and reset snapshots, offline assets and expanded tests.
+- Draft release: final CI and JD approval required.
+
 ## 1.3.1 (unreleased)
 
 - Fixed ×5 to require exactly five available and affordable levels. Maximum still buys as many as possible.
