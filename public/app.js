@@ -266,7 +266,7 @@ function route(){
 function decodeURIComponentSafe(value){try{return decodeURIComponent(value);}catch{return '';}}
 function go(target) {
   if(location.hash!=='#'+target) location.hash=target;
-  else if(page===target) renderView();
+  if(page===target) renderView();
 }
 function dismissTutorial(){
   showTutorial=false;s.settings.tutorial=true;persist();renderView();
