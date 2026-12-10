@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 (unreleased)
+
+- Fixed ×5 to require exactly five available and affordable levels. Maximum still buys as many as possible.
+- Show total price and missing coins for the selected quantity; retain single cosmetic purchases.
+
 ## 1.3.0 (unreleased)
 
 - Extract game rules, rival AI, economy configuration, UI helpers, sound and view modules.

@@ -2,7 +2,7 @@ import {dailyTasks,rankInfo,RANKS,COSMETICS,setProfile,STAGE_RP,CUP_RP,CUP_BONUS
 import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,restore,rounds,rate,unlocked,levelInfo,production,cost,purchasePlan,trainingSeconds,canPrestige,prestige,chooseRival,reason,play,buy,advance,startMatch,matchFinished,exitMatch,nextTournament,tournamentActive} from './engine.js';
 
 import {$,num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass,heading} from './game/ui.js';
-import {renderShop} from './views/shop.js';
+import {renderShop,purchasePresentation} from './views/shop.js';
 import {renderRivals} from './views/rivals.js';
 import {createArenaView} from './views/arena.js';
 import {renderStats,metrics,summaryMetrics,metricValue} from './views/stats.js';
@@ -88,14 +88,11 @@ function updateShopAffordability(){
   const prestigeControl=$('[data-action="prestige"]');if(prestigeControl)prestigeControl.disabled=!canPrestige(s);
   for(const u of UPGRADES){
     const card=$('[data-upgrade="'+u.id+'"]');if(!card)continue;
-    const level=s.up[u.id], price=cost(u,level), complete=level===u.max, blocked=u.requires&&!s.up[u.requires];
     const control=$('[data-action="buy"]',card), shortfall=$('[data-shortfall]',card);
-    const cosmetic=['cards','fx'].includes(u.id),plan=purchasePlan(s,u.id,cosmetic?1:buyQuantity);
-    control.disabled=complete||Boolean(blocked)||!plan.count;
-    const label=complete?'Ausgebaut':blocked?icon('lock')+' Reaktor benötigt':icon('coin')+' '+num(plan.total||price)+(cosmetic?' · Kaufen':' · +'+(plan.count||1)+' Stufe(n)');
-    if(control.innerHTML!==label)control.innerHTML=label;
-    const value=!complete&&!blocked&&price>s.coins?'Es fehlen '+num(price-s.coins)+' Coins.':'';
-    if(shortfall.textContent!==value)shortfall.textContent=value;
+    const offer=purchasePresentation(s,u,buyQuantity);
+    control.disabled=offer.disabled;
+    if(control.innerHTML!==offer.label)control.innerHTML=offer.label;
+    if(shortfall.textContent!==offer.shortfall)shortfall.textContent=offer.shortfall;
   }
 }
 const primaryPages=['arena','upgrades','gegner'];
