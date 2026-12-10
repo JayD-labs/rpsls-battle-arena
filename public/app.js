@@ -98,8 +98,9 @@ const metrics=()=>[
   ['Verdiente Battle Coins',s.earned,'coin'],['Gesamtspielzeit',timeLabel(s.playtime),'clock']
 ];
 const metricValue=value=>typeof value==='number'?num(value):value;
+const summaryMetrics=()=>metrics().filter(([label])=>['Runden','Siege','Winrate','Serie','Längste Serie','Gesamtspielzeit'].includes(label));
 function smallScore() {
-  return '<dl class="small-score">'+metrics().map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+metricValue(value)+'</dd></div>').join('')+'</dl><a class="side-link" href="#statistik">Alle Statistiken</a>';
+  return '<dl class="small-score">'+summaryMetrics().map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+metricValue(value)+'</dd></div>').join('')+'</dl><a class="side-link" href="#statistik">Alle Statistiken</a>';
 }
 function duel() {
   const i=s.rival, r=RIVALS[i];
@@ -231,20 +232,23 @@ function renderProfile(){
   const title=COSMETICS.title.find(([id])=>id===profile.title)[1];
   const options=(key,label)=>'<section class="glass item"><h2>'+label+'</h2><div class="cosmetic-grid">'+COSMETICS[key].map(([id,name,check,condition])=>'<button type="button" class="cosmetic '+(profile[key]===id?'selected':'')+'" data-action="cosmetic" '+attr('data-id',key+':'+id)+' aria-pressed="'+(profile[key]===id)+'" '+(!check(s)?'disabled':'')+'>'+(key==='avatar'?art(id):key==='frame'?'<span class="avatar-frame frame-'+id+'">'+art('crest')+'</span>':icon('medal'))+'<strong>'+name+'</strong><small>'+(!check(s)?'🔒 '+condition:profile[key]===id?'Ausgewählt':'Freigeschaltet')+'</small></button>').join('')+'</div></section>';
   return heading('Spielerprofil','Dein persönlicher Look. Alle Freischaltungen bleiben lokal.')
-    +'<section class="glass item profile-card"><div class="avatar-frame frame-'+profile.frame+'">'+art(profile.avatar)+'</div><div><h2>'+escapeHTML(profile.name)+'</h2><p>'+title+' · <span style="color:'+rank[2]+'">'+rank[0]+'</span> · Level '+levelInfo(s.xp).level+'</p><label for="profile-name">Spielername</label><div class="button-row"><input id="profile-name" type="text" maxlength="24" '+attr('value',profile.name)+'>'+button('Speichern','profile-name',{class:'accent'})+'</div></div></section>'+rankCard()+options('avatar','Avatare')+options('title','Titel')+options('frame','Profilrahmen');
+    +'<section class="glass item profile-card"><div class="avatar-frame frame-'+profile.frame+'">'+art(profile.avatar)+'</div><div><h2>'+escapeHTML(profile.name)+'</h2><p>'+title+' · <span style="color:'+rank[2]+'">'+rank[0]+'</span> · Level '+levelInfo(s.xp).level+' · Prestige '+p.prestige+'</p><label for="profile-name">Spielername</label><div class="button-row"><input id="profile-name" type="text" maxlength="24" '+attr('value',profile.name)+'>'+button('Speichern','profile-name',{class:'accent'})+'</div></div></section>'+rankCard()+options('avatar','Avatare')+options('title','Titel')+options('frame','Profilrahmen');
 }
 function extendedStats(){
   const p=s.progress;
-  const stats=(rows,names)=>table(['Name','Runden','Siege','Winrate'],rows.map((row,i)=>[names[i],num(row.rounds),num(row.wins),percent(row)]));
+  const stats=(rows,names)=>table(['Name','Runden','Siege','N / U','Winrate'],rows.map((row,i)=>[names[i],num(row.rounds),num(row.wins),num(row.losses)+' / '+num(row.draws),percent(row)]));
   const ranked=p.matchHistory.filter(m=>m.mode==='tournament'&&(!m.won||cupFinal(m,m.rival))).slice(0,10);
   const trend=ranked.length?'<p>Letzte '+ranked.length+' Turnierläufe: '+num(ranked.filter(m=>m.won).length/ranked.length*100)+' % Siege · '+(ranked.reduce((n,m)=>n+m.delta,0)>0?'+':'')+num(ranked.reduce((n,m)=>n+m.delta,0))+' RP netto · Bestwert '+num(p.peak)+' RP</p>':'<p>Spiele Turniere, um deinen Leistungstrend zu sehen.</p>';
   const history=p.matchHistory.length?table(['Modus / Gegner','Ergebnis','Stand','RP','Datum'],p.matchHistory.map(m=>[matchLabel[m.mode]+' / '+RIVALS[m.rival].name,m.won?'Sieg':m.forfeit?'Abbruch':'Niederlage',m.player+' : '+m.bot,m.delta>0?'+'+m.delta:String(m.delta),new Date(m.at).toLocaleDateString('de-DE')])):'<p>Noch keine Matches seit v1.2.</p>';
+  const buckets=Array.from({length:Math.ceil(s.recent.length/20)},(_,i)=>s.recent.slice(i*20,i*20+20)).reverse();
+  const trendChart='<section class="glass item"><h2>Winrate · letzte '+s.recent.length+' Runden</h2>'+buckets.map((b,i)=>'<div class="trend-row"><span>Block '+(i+1)+'</span>'+progress(b.filter(r=>r.result===1).length,b.length,'Siege')+'<strong>'+num(100*b.filter(r=>r.result===1).length/b.length)+' %</strong></div>').join('')+(buckets.length?'':'<p>Noch keine Runden.</p>')+'</section>';
   const preferred=p.figureStats.reduce((best,row,i)=>row.rounds>p.figureStats[best].rounds?i:best,0);
   const best=p.figureStats.reduce((best,row,i)=>row.rounds&&(!p.figureStats[best].rounds||row.wins/row.rounds>p.figureStats[best].wins/p.figureStats[best].rounds)?i:best,0);
-  return '<section class="glass item"><h2>Gegneranalyse · seit v1.2</h2>'+stats(p.rivalStats,RIVALS.map(r=>r.name))+'</section><section class="glass item"><h2>Figurenanalyse · seit v1.2</h2><p>Häufigste Figur: '+(p.figureStats[preferred].rounds?FIGURES[preferred].name:'–')+' · Beste Winrate: '+(p.figureStats[best].rounds?FIGURES[best].name+' ('+percent(p.figureStats[best])+')':'–')+'</p>'+stats(p.figureStats,FIGURES.map(f=>f.name))+'</section>'+rankCard()+'<section class="glass item"><h2>Matchhistorie (letzte 40)</h2>'+trend+history+'</section>';
+  return trendChart+'<section class="glass item"><h2>Gegneranalyse · seit v1.2</h2>'+stats(p.rivalStats,RIVALS.map(r=>r.name))+'</section><section class="glass item"><h2>Figurenanalyse · seit v1.2</h2><p>Häufigste Figur: '+(p.figureStats[preferred].rounds?FIGURES[preferred].name:'–')+' · Beste Winrate: '+(p.figureStats[best].rounds?FIGURES[best].name+' ('+percent(p.figureStats[best])+')':'–')+'</p>'+stats(p.figureStats,FIGURES.map(f=>f.name))+'</section>'+rankCard()+'<section class="glass item"><h2>Matchhistorie (letzte 40)</h2>'+trend+history+'</section>';
 }
 function renderMore(){
-  return heading('Mehr','Alle weiteren Spielbereiche.')+'<div class="grid two">'+morePages.map(id=>'<a class="glass item more-link" href="#'+id+'">'+icon(pages[id][1])+' '+pages[id][0]+'</a>').join('')+'</div>';
+  const groups=[['Fortschritt',['challenges','profil','erfolge']],['Analyse',['statistik','bestenliste']],['Spiel & System',['regeln','einstellungen']]];
+  return heading('Mehr','Deine Arena auf einen Blick.')+groups.map(([label,ids])=>'<section class="more-section"><h2>'+label+'</h2><div class="grid two">'+ids.map(id=>'<a class="glass item more-link" href="#'+id+'">'+icon(pages[id][1])+' '+pages[id][0]+'<span aria-hidden="true">›</span></a>').join('')+'</div></section>').join('');
 }
 const views={arena,upgrades:()=>renderShop(s,buyQuantity),gegner:()=>renderRivals(s),statistik:renderStats,bestenliste:renderRanks,erfolge:renderAchievements,regeln:renderRules,einstellungen:renderSettings,mehr:renderMore,challenges:renderChallenges,profil:renderProfile};
 function renderView(preserve=true) {
@@ -296,7 +300,7 @@ function refreshArena(){
 }
 function updateArenaScore(){
   const nodes=[...$('#small-score').querySelectorAll('dd')];
-  metrics().forEach(([,value],i)=>{
+  summaryMetrics().forEach(([,value],i)=>{
     const text=metricValue(value);
     if(nodes[i].textContent!==text) nodes[i].textContent=text;
   });
