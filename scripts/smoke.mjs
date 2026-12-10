@@ -13,7 +13,7 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
   const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  const save=fresh();save.wins=30;save.xp=4000;save.settings.tutorial=true;
+  const save=fresh();save.wins=30;save.run.wins=30;save.xp=4000;save.settings.tutorial=true;
   await page.addInitScript(s=>{Math.random=()=>.4;if(!localStorage.getItem('rpsls-arena-v1'))localStorage.setItem('rpsls-arena-v1',JSON.stringify(s));},save);
   await page.goto(url);await page.locator('#choices button').first().waitFor();
   assert.equal(await page.locator('#nav a:visible').count(),4);
@@ -69,7 +69,7 @@ try{
   await page.getByText('Spielstand importiert.',{exact:true}).waitFor();
   for(const width of [320,375,390,430,700,768,1280]){
     await page.setViewportSize({width,height:844});
-    for(const hash of ['arena','upgrades','gegner','challenges','profil','statistik','mehr','einstellungen']){
+    for(const hash of ['arena','upgrades','gegner','prestige','challenges','profil','statistik','mehr','einstellungen']){
       await page.goto(url+'#'+hash);await page.locator('#content h1').waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow: '+width+' '+hash);
     }
@@ -123,5 +123,29 @@ try{
   assert.match(await purchase.textContent(),/5 Stufen nicht möglich/);
   assert.equal(await purchase.isDisabled(),true);
   await bulkContext.close();
+  const prestigeContext=await browser.newContext({viewport:{width:320,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+  const pPage=await prestigeContext.newPage();const pSave=fresh();pSave.xp=25000;pSave.coins=12000;pSave.earned=12000;pSave.wins=220;pSave.run.wins=220;pSave.rivalWins[3]=15;pSave.run.rivalWins[3]=15;pSave.settings.tutorial=true;pSave.progress.points=250;
+  await pPage.addInitScript(s=>{if(!localStorage.getItem('rpsls-arena-v1'))localStorage.setItem('rpsls-arena-v1',JSON.stringify(s));},pSave);
+  await pPage.goto(url+'#prestige');await pPage.locator('[data-action="prestige"]').waitFor();assert.equal(await pPage.locator('[data-action="prestige"]').isDisabled(),false);
+  await pPage.locator('[data-action="prestige"]').click();await pPage.locator('#modal button[value="cancel"]').click();assert.equal(await pPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).progress.prestige),0);
+  await pPage.locator('[data-action="prestige"]').click();await pPage.locator('#modal button[value="confirm"]').click();
+  await pPage.waitForFunction(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).progress.prestige===1);
+  assert.equal(await pPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).xp),0);
+  assert.equal(await pPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1-pre-prestige')).xp),25000);
+  assert.equal(await pPage.locator('[data-action="prestige"]').isDisabled(),true);
+  await pPage.locator('[data-action="prestige-cosmetic"][data-id="prestigeTheme:prestige-1"]').click();
+  await pPage.goto(url+'#arena');assert.equal(await pPage.locator('.choices').getAttribute('data-theme'),'prestige-1');
+  await pPage.goto(url+'#prestige');await pPage.locator('[data-action="restore-prestige-backup"]').click();await pPage.locator('#modal button[value="confirm"]').click();
+  await pPage.waitForFunction(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).progress.prestige===0);
+  await prestigeContext.close();
+  const migrationContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const mPage=await migrationContext.newPage();const legacy=fresh();legacy.version=1;delete legacy.run;delete legacy.lifetime;delete legacy.prestigeData;legacy.coins=777;legacy.earned=777;legacy.xp=4000;legacy.wins=30;legacy.rivalWins=[5,8,12,5,0,0,0,0];legacy.progress.prestige=1;legacy.settings.tutorial=true;
+  const legacyRaw=JSON.stringify(legacy);await mPage.addInitScript(raw=>{if(!localStorage.getItem('rpsls-arena-v1'))localStorage.setItem('rpsls-arena-v1',raw);},legacyRaw);
+  await mPage.goto(url+'#prestige');await mPage.locator('.prestige-hero').waitFor();
+  assert.equal(await mPage.evaluate(()=>localStorage.getItem('rpsls-arena-v1-pre-v2')),legacyRaw);
+  assert.equal(await mPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).version),2);
+  assert.equal(await mPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).run.wins),30);
+  assert.equal(await mPage.evaluate(()=>JSON.parse(localStorage.getItem('rpsls-arena-v1')).xp),4000);
+  await migrationContext.close();
   assert.deepEqual(errors,[]);console.log('Browser smoke: mobile + desktop, profile, tournament-only rank, stats, persistence passed');
 }finally{await browser?.close();server.kill();}

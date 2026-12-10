@@ -41,7 +41,7 @@ try{
   }
   await page.setViewportSize({width:390,height:844});
   await page.addScriptTag({path:'node_modules/axe-core/axe.min.js'});
-  for(const route of ['arena','upgrades','gegner','challenges','profil','statistik','erfolge','regeln','einstellungen','mehr']){
+  for(const route of ['arena','upgrades','gegner','prestige','challenges','profil','statistik','erfolge','regeln','einstellungen','mehr']){
     await page.goto(url+'#'+route);await page.locator('#content h1').waitFor();
     const audit=await page.evaluate(async()=>window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));
     // Report all violations, gate critical/serious structural accessibility findings.

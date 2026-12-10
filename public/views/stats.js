@@ -8,7 +8,7 @@ function timeLabel(seconds) {
 }
 export const metrics=s=>[
   ['Runden',rounds(s),'arena'],['Siege',s.wins,'trophy'],['Niederlagen',s.losses,'shield'],['Unentschieden',s.draws,'stack'],['Winrate',num(rate(s))+' %','target'],
-  ['Serie',s.streak,'flame'],['Längste Serie',s.bestStreak,'flame'],['Level',levelInfo(s.xp).level,'bolt'],
+  ['Serie',s.streak,'flame'],['Längste Serie',s.bestStreak,'flame'],['Level',levelInfo(s.xp).level,'bolt'],['Höchstes Level',s.lifetime.highestLevel,'bolt'],['Siege · Durchlauf',s.run.wins,'trophy'],['Niederlagen · Durchlauf',s.run.losses,'shield'],['Unentschieden · Durchlauf',s.run.draws,'stack'],['Spielzeit · Durchlauf',timeLabel(s.run.playtime),'clock'],['Championships · Durchlauf',s.run.cups,'medal'],
   ['Verdiente Battle Coins',s.earned,'coin'],['Gesamtspielzeit',timeLabel(s.playtime),'clock']
 ];
 export const metricValue=value=>typeof value==='number'?num(value):value;
@@ -20,7 +20,7 @@ export function table(headers,rows){
 const matchLabel={casual:'Best-of-5',tournament:'Turnier'};
 const percent=row=>row.rounds?num(row.wins/row.rounds*100)+' %':'–';
 export function renderStats(s){
-  return heading('Statistiken','Deine Runden, Serien und dein Fortschritt in der Arena.')
+  return heading('Statistiken','Lebenszeitstatistik und aktueller Durchlauf.')
     +'<div id="stats-live">'+statsBody(s)+'</div>'+extendedStats(s);
 }
 export function statsBody(s) {

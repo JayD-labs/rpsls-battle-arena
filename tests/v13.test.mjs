@@ -24,7 +24,7 @@ test('bulk purchases charge exact cumulative price and cap the level',()=>{
   assert.equal(buy(s,'boost',100),false);
 });
 test('best-of-five uses chosen unlocked rival and restores old-format match',()=>{
-  const s=fresh();s.wins=30;s.xp=4000;
+  const s=fresh();s.wins=30;s.run.wins=30;s.xp=4000;
   for(let i=0;i<4;i++){assert.equal(startMatch(s,'casual',i),true);assert.equal(s.rival,i);assert.equal(restore(JSON.parse(JSON.stringify(s))).rival,i);assert.ok(restore(s).match);}
   assert.equal(startMatch(fresh(),'casual',0),false);
 });

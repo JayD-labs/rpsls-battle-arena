@@ -35,16 +35,24 @@ function adaptive(history) {
   return Array.from({length:5},(_,i)=>forecasts.reduce((sum,p,j)=>sum+p[i]*shares[j],0));
 }
 export function chooseRival(tier, history, rng=Math.random) {
-  if(tier===0 || history.length<3 || rng()<([1,.25,.16,.12,.20,.14,.10,.08][tier]??1)) return uniform(rng);
+  if(tier===0 || history.length<3 || rng()<([1,.25,.16,.12,.20,.14,.10,.08,.19,.16,.13,.22,.11][tier]??1)) return uniform(rng);
   const recent=h=>frequency(h,6);
   const lag=h=>{const weights=frequency(h,15);for(let n=2;n<=5;n++){const sample=transitions(h,n);sample.forEach((v,i)=>weights[i]+=v*2);}return weights;};
   const hybrid=h=>{const a=normalize(recent(h)),b=normalize(pattern(h));return a.map((v,i)=>v*.55+b[i]*.45);};
   const ensemble=h=>{const a=adaptive(h),b=normalize(lag(h));return a.map((v,i)=>v*.7+b[i]*.3);};
-  const predicted=[null,frequency,pattern,adaptive,recent,lag,hybrid,ensemble][tier](history.slice(-80));
+  const blend=(a,b,w)=>{const x=normalize(a),y=normalize(b);return x.map((v,i)=>w*v+(1-w)*y[i]);};
+  const phantom=h=>blend(recent(h),pattern(h),.65);
+  const voidModel=h=>blend(frequency(h,75),frequency(h,8),.6);
+  const nexus=h=>blend(adaptive(h),lag(h),.55);
+  const chaos=h=>blend(pattern(h),frequency(h,4),.35);
+  const infinity=h=>blend(ensemble(h),hybrid(h),.8);
+  const model=[null,frequency,pattern,adaptive,recent,lag,hybrid,ensemble,phantom,voidModel,nexus,chaos,infinity][tier];
+  if(!model)return uniform(rng);
+  const predicted=model(history.slice(-80));
   const utility=FIGURES.map((_,i)=>predicted.reduce((sum,p,j)=>sum+p*outcome(i,j),0));
   const best=Math.max(...utility);
   const options=utility.flatMap((score,i)=>Math.abs(score-best)<1e-10?[i]:[]);
-  if((tier!==3&&tier!==7) || rng()<.7) return options[Math.floor(rng()*options.length)];
+  if((![3,7,11,12].includes(tier)) || rng()<.7) return options[Math.floor(rng()*options.length)];
   const weights=normalize(normalize(predicted).map((_,i)=>Math.exp(utility[i]*4)));
   let draw=rng();
   return weights.findIndex((weight,i)=>(draw-=weight)<0||i===4);

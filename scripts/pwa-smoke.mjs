@@ -17,7 +17,8 @@ try{
   await context.setOffline(true);
   await page.reload();await page.locator('#choices button').first().waitFor();
   await page.locator('[data-move="0"]').click();await page.locator('.duel.revealed').waitFor();
-  await page.goto(url+'#gegner');await page.locator('.opponent').first().waitFor();assert.equal(await page.locator('.opponent').count(),8);
+  await page.goto(url+'#gegner');await page.locator('.opponent').first().waitFor();assert.equal(await page.locator('.opponent').count(),13);
   assert.ok(await page.locator('.opponent img').last().evaluate(img=>img.complete&&img.naturalWidth>0));
+  await page.goto(url+'#prestige');await page.locator('[data-action="prestige"]').waitFor();assert.equal(await page.locator('.prestige-reward:not(.prestige-rival)').count(),8);assert.equal(await page.locator('.prestige-rival').count(),5);
   console.log('Offline app shell, assets, arena and rival navigation passed');
 }finally{await browser?.close();server.kill();}

@@ -1,4 +1,4 @@
-# RPSLS – Battle Arena
+# RPSLS – Battle Arena · V1.4.0
 
 Browsergame von JD × Axiom. Die Arena läuft mit HTML, CSS und JavaScript auf einem statischen Webhost.
 
@@ -78,3 +78,11 @@ Unter **Einstellungen → Spielstand herunterladen** speicherst du Fortschritt, 
 - `node scripts/release-audit.mjs` und `ARENA_BROWSER=webkit node scripts/release-audit.mjs`: simulierte iPhone-Touch-/Viewport-Tests, Geometrie bei sechs Bonusarten, Sticky-Navigation, Footer, axe-Core (WCAG 2.0/2.1 A/AA; kritische und schwerwiegende Befunde blockieren CI), Schreibschutz ohne Web Locks.
 - Lokale Wiedergabe: Web Audio wird bei verborgenem Dokument suspendiert; reduzierte Bewegung überspringt die Duellwartezeit. Bonusdetails stehen unterhalb der Figurenkarten.
 - Die Prüfung in Chromium und WebKit ersetzt weder echte iPhone-Hardware noch eine vollständige manuelle WCAG-Konformitätsprüfung.
+
+## V1.4 – Prestige Evolution
+Über **Mehr → Prestige** erreichst du die neue Übersicht. Prestige setzt den aktuellen Durchlauf zurück, behält aber Lebenszeitrekorde, Kosmetik, Missionen und Profil. +50 % Coin- und +25 % XP-Basisbonus je Stufe. Dreizehn Gegner, sechs Championships und acht Prestige-Meilensteine.
+- [Prestige und Balancing](docs/prestige-v1.4.md)
+- [Architektur und Spielstand](docs/save-v2.md)
+- [Backlog](docs/V1.4-BACKLOG.md) und [QA-Nachweise](docs/TESTING-V1.4.md)
+- [72 gemessene Simulationen (JSON)](docs/prestige-simulation-results.json)
+- Simulation: `npm run simulate`

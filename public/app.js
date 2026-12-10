@@ -3,19 +3,21 @@ import {FIGURES,RIVALS,UPGRADES,ACHIEVEMENTS,THEMES,EFFECTS,OFFLINE_LIMIT,fresh,
 
 import {$,num,escapeHTML,icon,art,smallArt,attr,progress,button,resultName,resultClass,heading} from './game/ui.js';
 import {renderShop,purchasePresentation} from './views/shop.js';
+import {renderPrestige,updatePrestige} from './views/prestige.js';
+import {hasPrestigeReward} from './game/prestige-rewards.js';
 import {renderRivals} from './views/rivals.js';
 import {createArenaView} from './views/arena.js';
 import {renderStats,metrics,summaryMetrics,metricValue} from './views/stats.js';
 import {renderChallenges,renderProfile} from './views/progress.js';
 import {renderAchievements,renderRules,renderRanks,renderSettings} from './views/misc.js';
 import {playSound,unlockSound,suspendSound} from './game/sound.js';
-import {KEY,readSave,writeSave,readBackup} from './game/storage.js';
+import {KEY,readSave,writeSave,readBackup,PRESTIGE_BACKUP_KEY,MIGRATION_BACKUP_KEY} from './game/storage.js';
 import {acquireSessionLock} from './game/session-lock.js';
 const sessionMode=await acquireSessionLock(navigator.locks);
 const readOnlyTab=sessionMode!=='exclusive';
 const tabWarning=sessionMode==='unsupported'?'Dieser Browser unterstützt keine sichere Spielstand-Sperre. Der Spielstand ist schreibgeschützt; Export bleibt möglich. Bitte öffne die Arena in einem aktuellen Browser über HTTPS.':'Das Spiel ist in einem anderen Tab geöffnet. Dieser Tab ist schreibgeschützt. Schließe den anderen Tab und lade diese Seite neu.';
 const pages={
-  arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],statistik:['Statistiken','chart'],
+  arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],prestige:['Prestige','medal'],statistik:['Statistiken','chart'],
   bestenliste:['Rekorde','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],challenges:['Missionen','target'],profil:['Profil','target'],mehr:['Mehr','stack']
 };
 let initial;
@@ -41,11 +43,11 @@ function saveWarning(message,block=false){
   const warning=$('#save-warning');
   if(warning){warning.textContent=message;warning.hidden=false;}
 }
-function persist(replace=false) {
+function persist(replace=false,options={}) {
   lastPersist=Date.now();
   if(readOnlyTab||storageBlocked&&!replace)return false;
   try{
-    const result=writeSave(localStorage,s,stored,{replace});
+    const result=writeSave(localStorage,s,stored,{replace,...options});
     if(!result.ok){
       saveWarning(result.conflict?'Ein anderer Tab hat den Spielstand geändert. Speichern pausiert. Exportiere deinen Fortschritt vor einem Neuladen.':'Spielstand beschädigt. Bitte Sicherung wiederherstellen oder importieren.',true);
       return false;
@@ -72,7 +74,7 @@ function updateFromStorage(){
 function header() {
   const lv=levelInfo(s.xp);
   if(!$('#hud').children.length) $('#hud').innerHTML='<div class="hud-coins">'+icon('coin')+'<span><strong></strong><small>Battle Coins</small></span></div><div class="hud-lvl">'+icon('bolt')+'<span><strong></strong>'+progress(0,lv.need,'Level-Fortschritt')+'<small class="xp-copy"></small></span></div><div class="hud-rank">'+icon('medal')+'<span><strong></strong><small>Rang</small></span></div>';
-  for(const [selector,value] of [['.hud-coins strong',num(s.coins)],['.hud-lvl strong','Level '+lv.level],['.hud-rank strong',rankInfo(s.progress.points)[0]]]){
+  for(const [selector,value] of [['.hud-coins strong',num(s.coins)],['.hud-lvl strong','Level '+lv.level+(s.progress.prestige?' · P'+s.progress.prestige:'')],['.hud-rank strong',rankInfo(s.progress.points)[0]]]){
     const node=$(selector);if(node.textContent!==value) node.textContent=value;node.title=value;
   }
   const bar=$('.hud-lvl progress');
@@ -97,14 +99,14 @@ function updateShopAffordability(){
 }
 const primaryPages=['arena','upgrades','gegner'];
 const desktopPages=['challenges','profil'];
-const morePages=['challenges','profil','statistik','bestenliste','erfolge','regeln','einstellungen'];
+const morePages=['prestige','challenges','profil','statistik','bestenliste','erfolge','regeln','einstellungen'];
 function renderMore(){
-  const groups=[['Fortschritt',['challenges','profil','erfolge']],['Analyse',['statistik','bestenliste']],['Spiel & System',['regeln','einstellungen']]];
+  const groups=[['Fortschritt',['prestige','challenges','profil','erfolge']],['Analyse',['statistik','bestenliste']],['Spiel & System',['regeln','einstellungen']]];
   return heading('Mehr','Deine Arena auf einen Blick.')+groups.map(([label,ids])=>'<section class="more-section"><h2>'+label+'</h2><div class="grid two">'+ids.map(id=>'<a class="glass item more-link" href="#'+id+'">'+icon(pages[id][1])+' '+pages[id][0]+'<span aria-hidden="true">›</span></a>').join('')+'</div></section>').join('');
 }
 const arenaView=()=>createArenaView({s,last,stage,locked,showTutorial});
 const duel=()=>arenaView().duel(),matchControls=()=>arenaView().matchControls();
-const views={arena:()=>arenaView().arena(),upgrades:()=>renderShop(s,buyQuantity),gegner:()=>renderRivals(s),statistik:()=>renderStats(s),bestenliste:()=>renderRanks(s),erfolge:()=>renderAchievements(s),regeln:renderRules,einstellungen:()=>renderSettings(s,storageOK,storageWarning),mehr:renderMore,challenges:()=>renderChallenges(s,locked),profil:()=>renderProfile(s)};
+const views={arena:()=>arenaView().arena(),upgrades:()=>renderShop(s,buyQuantity),prestige:()=>renderPrestige(s,readOnlyTab||storageBlocked),gegner:()=>renderRivals(s),statistik:()=>renderStats(s),bestenliste:()=>renderRanks(s),erfolge:()=>renderAchievements(s),regeln:renderRules,einstellungen:()=>renderSettings(s,storageOK,storageWarning),mehr:renderMore,challenges:()=>renderChallenges(s,locked),profil:()=>renderProfile(s)};
 function renderView(preserve=true) {
   const active=document.activeElement;
   const action=preserve?active?.dataset.action:undefined, id=active?.dataset.id, move=active?.dataset.move;
@@ -146,7 +148,7 @@ function refreshArena(){
   if(controls.innerHTML!==next) controls.innerHTML=next;
   updateArenaScore();
   const active=$('#rival-side');
-  const current=s.rivalWins[s.rival];
+  const current=s.run.rivalWins[s.rival];
   const goal=RIVALS[s.rival].goal;
   active.querySelector('[data-rival-counter]').textContent=Math.min(current,goal)+' / '+goal;
   active.querySelector('progress').value=Math.min(current,goal);
@@ -216,9 +218,13 @@ function confirm(title,description,label,run,danger=false) {
     $('#modal').close();Promise.resolve().then(run).catch(report);
   });
 }
-function loadSave(next) {
+function loadSave(next,options={}) {
   next.lastAt=Date.now();
-  s=next;last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;try{stored=localStorage.getItem(KEY)??'';}catch{}const ok=persist(true);renderView();return ok;
+  if(readOnlyTab)return false;
+  const previous=s;
+  s=next;
+  if(!persist(true,options)){s=previous;renderView();return false;}
+  last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;renderView();return true;
 }
 function exportSave(){
   if(!readOnlyTab){updateFromStorage();advance(s,Date.now(),!document.hidden);persist();}
@@ -269,7 +275,30 @@ async function action(name,control) {
     requestAnimationFrame(()=>$('.tutorial')?.scrollIntoView({block:'nearest'}));
     return;
   }
-  if(name==='prestige'){return confirm('Prestige starten?','Coins und funktionale Upgrades werden zurückgesetzt. Level, Rekorde, Ränge, Gegner und Kosmetik bleiben erhalten. Du erhältst dauerhaft +12 % Basis-Coin-Ertrag pro Prestige.','Prestige starten',()=>{updateFromStorage();if(prestige(s)){persist();renderView();announce('Prestige '+s.progress.prestige+' erreicht!');}else announce('Voraussetzungen noch nicht erfüllt.');},true);}
+  if(name==='prestige'){
+    if(storageBlocked||!canPrestige(s))return announce('Prestige ist noch nicht verfügbar.');
+    const expectedStage=s.progress.prestige;
+    return confirm('Prestige starten?','Coins, Level, XP, funktionale Upgrades, Gegnerfortschritt, aktueller Rang und laufende Matches werden zurückgesetzt. Lebenszeitstatistik, Rekorde, Profil, Kosmetik, Missionen und Prestige bleiben. Eine lokale Sicherung wird vorher gespeichert.','Prestige starten',()=>{
+      updateFromStorage();
+      if(readOnlyTab||storageBlocked||locked||s.progress.prestige!==expectedStage||!canPrestige(s))return announce('Voraussetzungen nicht erfüllt oder bereits ausgeführt.');
+      const previous=s,next=structuredClone(s),backup=JSON.stringify(s);
+      if(!prestige(next))return;
+      s=next;
+      if(!persist(false,{prestigeBackup:backup})){s=previous;renderView();return;}
+      last=null;stage='ready';pending=chooseRival(s.rival,s.history);renderView();announce('Prestige '+s.progress.prestige+' erreicht!');
+    },true);
+  }
+  if(name==='prestige-cosmetic'){
+    updateFromStorage();
+    const [key,id]=control.dataset.id.split(':');
+    if(!storageBlocked&&['prestigeTheme','prestigeFx'].includes(key)&&hasPrestigeReward(s,id)){s.settings[key]=id;persist();renderView();}
+    return;
+  }
+  if(name==='prestige-cosmetic-clear'){updateFromStorage();if(storageBlocked)return;s.settings.prestigeTheme=null;s.settings.prestigeFx=null;persist();renderView();return;}
+  if(name==='restore-prestige-backup'||name==='restore-migration-backup'){
+    const key=name==='restore-prestige-backup'?PRESTIGE_BACKUP_KEY:MIGRATION_BACKUP_KEY;
+    return confirm('Spezielle Sicherung wiederherstellen?','Der aktuelle Fortschritt wird durch den gesicherten Stand ersetzt. Exportiere ihn vorher, falls du ihn behalten möchtest.','Wiederherstellen',()=>{if(loadSave(readBackup(localStorage,Date.now(),key)))announce('Sicherung wiederhergestellt.');},true);
+  }
   if(name==='buy-quantity'){buyQuantity=Number(control.dataset.id);renderView();return;}
   if(name==='buy'){
     updateFromStorage();
@@ -306,7 +335,7 @@ document.addEventListener('change',e=>{
   const option=e.target.dataset.option;
   if(!option) return;
   if(readOnlyTab){announce(tabWarning);renderView();return;}
-  if(option==='theme'||option==='fx') s.settings[option]=Number(e.target.value);
+  if(option==='theme'||option==='fx'){s.settings[option]=Number(e.target.value);s.settings[option==='theme'?'prestigeTheme':'prestigeFx']=null;}
   else s.settings[option]=e.target.checked;
   persist();header();
   if(option==='sound'&&s.settings.sound) playSound(0,s.settings.sound);
@@ -315,9 +344,9 @@ $('#import-file').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';
   if(!file) return;
   try{
-    if(file.size>100000) throw new Error('Die Spielstanddatei ist zu groß.');
-    const restored=restore(JSON.parse(await file.text()));
-    confirm('Spielstand importieren?','Der importierte Spielstand ersetzt deinen aktuellen lokalen Fortschritt.','Importieren',()=>{if(loadSave(restored))announce('Spielstand importiert.');});
+    if(file.size>2000000) throw new Error('Die Spielstanddatei ist zu groß.');
+    const importedRaw=await file.text(),parsed=JSON.parse(importedRaw),restored=restore(parsed);
+    confirm('Spielstand importieren?','Der importierte Spielstand ersetzt deinen aktuellen lokalen Fortschritt.','Importieren',()=>{if(loadSave(restored,{migrationBackup:parsed.version===1?importedRaw:null}))announce('Spielstand importiert.');});
   }catch(err){announce(err instanceof SyntaxError?'Die Datei enthält kein gültiges JSON.':err.message);}
 });
 window.addEventListener('hashchange',route);
@@ -357,6 +386,7 @@ setInterval(()=>{
     const trained=$('[data-training-rounds]');if(trained&&trained.textContent!==num(s.trainingRounds))trained.textContent=num(s.trainingRounds);
   }
   if(page==='upgrades'&&(result.passive||result.trained)) updateShopAffordability();
+  if(page==='prestige')updatePrestige(s,readOnlyTab||storageBlocked);
   if(result.achievements.length){announce(result.achievements.join(' · ')); if(page==='erfolge') renderView();}
   if(Date.now()-lastPersist>=5000) persist();
 },1000);
