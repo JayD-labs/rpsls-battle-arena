@@ -1,7 +1,7 @@
 let audio;
 export function unlockSound(){try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}}
 export function playSound(result,enabled) {
-  if(!enabled) return;
+  if(!enabled||document.hidden) return;
   try {
     audio??=new AudioContext();
     audio.resume().catch(()=>{});
@@ -11,7 +11,7 @@ export function playSound(result,enabled) {
       oscillator.type='triangle';oscillator.frequency.value=f;
       gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.10,t+.014);
       gain.gain.exponentialRampToValueAtTime(.0001,t+.19);
-      oscillator.connect(gain);gain.connect(audio.destination);oscillator.start(t);oscillator.stop(t+.20);
+      oscillator.connect(gain);gain.connect(audio.destination);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};oscillator.start(t);oscillator.stop(t+.20);
     });
   }catch{}
 }
