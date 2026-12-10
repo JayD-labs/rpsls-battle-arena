@@ -1,3 +1,4 @@
+import {freshProgress,restoreProgress,recordRound,recordMatch,syncDaily} from './progression.js';
 export const FIGURES = [
   {name:'Schere', id:'scissors', color:'#ff8596', beats:{2:'schneidet Papier',3:'köpft die Echse'}},
   {name:'Stein', id:'rock', color:'#f6bf7d', beats:{0:'schleift die Schere',3:'zerquetscht die Echse'}},
@@ -105,7 +106,7 @@ export function chooseRival(tier, history, rng=Math.random) {
 export function fresh(now=Date.now()) {
   return {version:1,coins:0,earned:0,xp:0,wins:0,losses:0,draws:0,streak:0,bestStreak:0,
     playtime:0,lastAt:now,reactorBuffer:0,trainingClock:0,trainingRounds:0,passiveEarned:0,rival:0,
-    match:null,rivalWins:[0,0,0,0],figureWins:[0,0,0,0,0], history:[], recent:[], achievements:[],
+    progress:freshProgress(now),match:null,rivalWins:[0,0,0,0],figureWins:[0,0,0,0,0], history:[], recent:[], achievements:[],
     up:Object.fromEntries(UPGRADES.map(u=>[u.id,0])),settings:{sound:false,motion:true,tutorial:false,theme:0,fx:0}};
 }
 export const rounds=s=>s.wins+s.losses+s.draws;
@@ -144,11 +145,22 @@ export function milestones(s) {
   return received;
 }
 export const matchFinished=m=>Boolean(m && (m.player>=3 || m.bot>=3));
-export function startMatch(s) {
-  if(!unlocked(s,1)) return false;
-  s.rival=1;
-  s.match={player:0,bot:0,draws:0};
-  return true;
+export const tournamentActive=s=>s.match?.mode==='tournament'&&(!matchFinished(s.match)||(s.match.player===3&&s.rival<3));
+export function exitMatch(s,now=Date.now()) {
+  if(tournamentActive(s))recordMatch(s.progress,s.match,s.rival,false,now,true);
+  s.match=null;
+}
+export function startMatch(s,mode='casual',rival=1,now=Date.now()) {
+  if(!['casual','tournament'].includes(mode))return false;
+  if(mode==='casual')rival=1;
+  if(mode==='tournament'){if(!unlocked(s,3))return false;rival=0;}
+  if(!Number.isInteger(rival)||rival<0||rival>=RIVALS.length||!unlocked(s,rival))return false;
+  exitMatch(s,now);s.rival=rival;
+  s.match={player:0,bot:0,draws:0,...(mode==='casual'?{}:{mode})};return true;
+}
+export function nextTournament(s){
+  if(s.match?.mode!=='tournament'||s.match.player!==3||s.rival>=3)return false;
+  s.rival++;s.match={player:0,bot:0,draws:0,mode:'tournament'};return true;
 }
 export function play(s,player,bot,now=Date.now()) {
   if(matchFinished(s.match)) throw new Error('Das Match ist beendet. Starte ein neues Match oder wechsle ins freie Spiel.');
@@ -170,19 +182,28 @@ export function play(s,player,bot,now=Date.now()) {
     +(result===1 && s.streak>=2 ? Math.min(s.streak,8)*(1+2*s.up.streak) : 0);
   const xp=Math.floor((result===1 ? 15+s.rival*3 : result===0 ? 8 : 5)*(1+.18*s.up.xp));
   const rivalBonus=defeated?30+s.rival*20:0;
-  const levels=reward(s,coins+rivalBonus,xp+(defeated?25+s.rival*15:0));
+  const completedTasks=recordRound(s.progress,s.rival,player,result,now);
+  let rankDelta=0,tournamentBonus=0;
+  if(s.match){
+    if(result===1)s.match.player++;
+    else if(result===-1)s.match.bot++;
+    else s.match.draws=Math.min(LIMIT,s.match.draws+1);
+    if(matchFinished(s.match)){
+      rankDelta=recordMatch(s.progress,s.match,s.rival,s.match.player===3,now);
+      if(s.match.mode==='tournament'&&s.rival===3&&s.match.player===3)tournamentBonus=500;
+    }
+  }
+  const missionBonus=completedTasks.reduce((sum,t)=>sum+t.coins,0);
+  const levels=reward(s,coins+rivalBonus+missionBonus+tournamentBonus,xp+(defeated?25+s.rival*15:0)+completedTasks.reduce((sum,t)=>sum+t.xp,0)+(tournamentBonus?250:0));
   const roundCoins=Math.min(coins,LIMIT-beforeCoins);
   const rivalCoins=Math.min(rivalBonus,LIMIT-beforeCoins-roundCoins);
-  const levelCoins=s.coins-beforeCoins-roundCoins-rivalCoins;
+  const missionCoins=Math.min(missionBonus,LIMIT-beforeCoins-roundCoins-rivalCoins);
+  const tournamentCoins=Math.min(tournamentBonus,LIMIT-beforeCoins-roundCoins-rivalCoins-missionCoins);
+  const levelCoins=s.coins-beforeCoins-roundCoins-rivalCoins-missionCoins-tournamentCoins;
   const beforeAchievements=s.coins;
   const achievements=milestones(s);
-  const rewards={round:roundCoins,rival:rivalCoins,level:levelCoins,achievements:s.coins-beforeAchievements,total:s.coins-beforeCoins};
-  if(s.match){
-    if(result===1) s.match.player++;
-    else if(result===-1) s.match.bot++;
-    else s.match.draws=Math.min(LIMIT,s.match.draws+1);
-  }
-  return {result,coins,xp,xpTotal:s.xp-beforeXP,rewards,levels,defeated,achievements,newRivals:RIVALS.filter((_,i)=>!unlockedBefore[i]&&unlocked(s,i))};
+  const rewards={round:roundCoins,rival:rivalCoins,missions:missionCoins,tournament:tournamentCoins,level:levelCoins,achievements:s.coins-beforeAchievements,total:s.coins-beforeCoins};
+  return {result,coins,xp,xpTotal:s.xp-beforeXP,rewards,levels,defeated,achievements,completedTasks,rankDelta,tournamentBonus,newRivals:RIVALS.filter((_,i)=>!unlockedBefore[i]&&unlocked(s,i))};
 }
 export function buy(s,id) {
   const u=UPGRADES.find(u=>u.id===id);
@@ -195,6 +216,7 @@ export function buy(s,id) {
   return {achievements:milestones(s)};
 }
 export function advance(s,now,active=false,rng=Math.random) {
+  syncDaily(s.progress,now);
   const elapsed=Math.max(0,Math.min(OFFLINE_LIMIT,(now-s.lastAt)/1000));
   s.lastAt=now;
   const foreground=active && elapsed<=20;
@@ -233,7 +255,7 @@ export function restore(raw,now=Date.now()) {
   const validMove=i=>Number.isInteger(i)&&i>=0&&i<5;
   s.history=Array.isArray(raw.history)?raw.history.filter(validMove).slice(-80):[];
   s.recent=Array.isArray(raw.recent)?raw.recent.filter(x=>x&&validMove(x.player)&&validMove(x.bot)&&Number.isInteger(x.rival)&&x.rival>=0&&x.rival<4&&Number.isFinite(x.at)).slice(0,20).map(x=>({player:x.player,bot:x.bot,rival:x.rival,at:x.at,result:outcome(x.player,x.bot)})):[];
-  s.achievements=Array.isArray(raw.achievements)?ACHIEVEMENTS.map(a=>a[0]).filter(id=>raw.achievements.includes(id)):[];
+  s.achievements=Array.isArray(raw.achievements)?[...new Set(raw.achievements.filter(id=>ACHIEVEMENTS.some(a=>a[0]===id)))]:[];
   s.rivalWins=s.rivalWins.map((_,i)=>integer(raw.rivalWins?.[i],s.wins));
   s.figureWins=s.figureWins.map((_,i)=>integer(raw.figureWins?.[i],s.wins));
   for(const u of UPGRADES) s.up[u.id]=integer(raw.up[u.id],u.max);
@@ -241,10 +263,11 @@ export function restore(raw,now=Date.now()) {
   s.rival=integer(raw.rival,3);
   if(!unlocked(s,s.rival)) s.rival=0;
   const m=raw.match;
-  if(s.rival===1 && m && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
+  if(m && unlocked(s,s.rival) && ((m.mode==='tournament'&&unlocked(s,3))||(!m.mode&&s.rival===1)) && Number.isInteger(m.player) && Number.isInteger(m.bot) &&
     m.player>=0 && m.player<=3 && m.bot>=0 && m.bot<=3 && !(m.player===3 && m.bot===3)){
-    s.match={player:m.player,bot:m.bot,draws:integer(m.draws)};
+    s.match={player:m.player,bot:m.bot,draws:integer(m.draws),...(m.mode==='tournament'?{mode:m.mode}:{})};
   }
+  restoreProgress(s,raw.progress,now);
   s.settings={sound:raw.settings.sound===true,motion:raw.settings.motion!==false,tutorial:raw.settings.tutorial===true,theme:integer(raw.settings.theme,s.up.cards),fx:integer(raw.settings.fx,s.up.fx)};
   return s;
 }

@@ -2,12 +2,12 @@ name: Arena CI
 on:
   pull_request:
   push:
-    branches: ['feature/v1.1-arena']
+    branches: ['feature/**']
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,5 +15,9 @@ jobs:
           node-version: '22'
       - run: node --check public/app.js
       - run: node --check public/engine.js
+      - run: node --check public/progression.js
       - run: npm test
       - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/smoke.mjs
