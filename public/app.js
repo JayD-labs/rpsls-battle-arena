@@ -8,12 +8,12 @@ import {createArenaView} from './views/arena.js';
 import {renderStats,metrics,summaryMetrics,metricValue} from './views/stats.js';
 import {renderChallenges,renderProfile} from './views/progress.js';
 import {renderAchievements,renderRules,renderRanks,renderSettings} from './views/misc.js';
-import {playSound,unlockSound} from './game/sound.js';
+import {playSound,unlockSound,suspendSound} from './game/sound.js';
 import {KEY,readSave,writeSave,readBackup} from './game/storage.js';
 import {acquireSessionLock} from './game/session-lock.js';
 const sessionMode=await acquireSessionLock(navigator.locks);
-const readOnlyTab=sessionMode==='read-only';
-const tabWarning='Das Spiel ist in einem anderen Tab geöffnet. Dieser Tab ist schreibgeschützt. Schließe den anderen Tab und lade diese Seite neu.';
+const readOnlyTab=sessionMode!=='exclusive';
+const tabWarning=sessionMode==='unsupported'?'Dieser Browser unterstützt keine sichere Spielstand-Sperre. Der Spielstand ist schreibgeschützt; Export bleibt möglich. Bitte öffne die Arena in einem aktuellen Browser über HTTPS.':'Das Spiel ist in einem anderen Tab geöffnet. Dieser Tab ist schreibgeschützt. Schließe den anderen Tab und lade diese Seite neu.';
 const pages={
   arena:['Arena','arena'],upgrades:['Upgrades','bolt'],gegner:['Gegner','shield'],statistik:['Statistiken','chart'],
   bestenliste:['Rekorde','trophy'],erfolge:['Erfolge','medal'],regeln:['Spielregeln','book'],einstellungen:['Einstellungen','settings'],challenges:['Missionen','target'],profil:['Profil','target'],mehr:['Mehr','stack']
@@ -82,7 +82,7 @@ function header() {
   sound.setAttribute('aria-pressed',String(s.settings.sound));
   sound.setAttribute('aria-label',s.settings.sound?'Sound stummschalten':'Sound einschalten');
   sound.title=s.settings.sound?'Sound stummschalten':'Sound einschalten';
-  document.body.dataset.motion=motion()?'on':'off';
+  const motionState=motion()?'on':'off';if(document.body.dataset.motion!==motionState)document.body.dataset.motion=motionState;
 }
 function updateShopAffordability(){
   const prestigeControl=$('[data-action="prestige"]');if(prestigeControl)prestigeControl.disabled=!canPrestige(s);
@@ -142,6 +142,7 @@ function dismissTutorial(){
 function refreshArena(){
   if(page!=='arena') return;
   $('#duel').innerHTML=duel();
+  const rewards=$('#reward-breakdown'),nextRewards=arenaView().rewardBreakdown();if(rewards&&rewards.innerHTML!==nextRewards)rewards.innerHTML=nextRewards;
   for(const control of $('#choices').querySelectorAll('button')) control.setAttribute('aria-disabled',String(locked||matchFinished(s.match)));
   const controls=$('#match-controls');
   const next=matchControls();
@@ -172,8 +173,8 @@ async function move(i) {
   const bot=pending;
   advance(s,Date.now(),!document.hidden);
   locked=true;stage='rolling';refreshArena();
-  if(s.settings.sound) unlockSound();
-  const pause=delay(motion()?480:45);
+  if(s.settings.sound&&!document.hidden) unlockSound();
+  const pause=delay(motion()&&!document.hidden?480:0);
   const banner=[];
   try {
     const data=play(s,i,bot);
@@ -331,7 +332,7 @@ window.addEventListener('storage',e=>{
 motionPreference.addEventListener('change',header);
 document.addEventListener('visibilitychange',()=>{
   if(readOnlyTab)return;
-  if(document.hidden){advance(s,Date.now(),true);persist();}
+  if(document.hidden){suspendSound();advance(s,Date.now(),true);persist();}
   else{
     updateFromStorage();
     const result=advance(s,Date.now());
