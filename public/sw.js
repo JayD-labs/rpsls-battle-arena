@@ -9,7 +9,14 @@ self.addEventListener('fetch',event=>{
   if(request.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE);
-    try{const response=await fetch(request);if(response.ok&&response.type==='basic')try{await cache.put(request,response.clone());}catch{}return response;}
-    catch{const stored=await cache.match(request);if(stored)return stored;if(request.mode==='navigate'){const entry=await cache.match(new URL('./',scope));if(entry)return entry;}return new Response('Offline',{status:503});}
+    let response;
+    try{response=await fetch(request);}catch{}
+    if(response?.ok&&response.type==='basic')try{await cache.put(request,response.clone());}catch{}
+    // A cached release remains usable during temporary server failures. Do
+    // not hide ordinary client errors or cache an error response.
+    if(response&&response.status<500)return response;
+    const stored=await cache.match(request);if(stored)return stored;
+    if(request.mode==='navigate'){const entry=await cache.match(new URL('./',scope));if(entry)return entry;}
+    return response??new Response('Offline',{status:503});
   })());
 });
