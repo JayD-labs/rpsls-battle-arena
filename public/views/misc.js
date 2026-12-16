@@ -27,7 +27,7 @@ export function renderRanks(s){
 function select(label,action,names,value,max){
   return '<label class="setting-row"><span>'+label+'</span><select data-option="'+action+'">'+names.slice(0,max+1).map((name,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';
 }
-export function renderSettings(s,storageOK,storageWarning){
+export function renderSettings(s,storageOK,storageWarning,hasDamagedRaw=false){
   return heading('Einstellungen','Passe die Arena an und verwalte deinen Spielstand.')
     +'<div class="grid two"><section class="glass item"><h2>Darstellung und Ton</h2><label class="setting-row"><span>Soundeffekte</span><input type="checkbox" class="toggle" data-option="sound" '+(s.settings.sound?'checked':'')+'></label>'
     +'<label class="setting-row"><span>Animationen</span><input type="checkbox" class="toggle" data-option="motion" '+(s.settings.motion?'checked':'')+'></label>'
@@ -35,5 +35,7 @@ export function renderSettings(s,storageOK,storageWarning){
     +button('Kurzanleitung öffnen','tutorial-show',{class:'subtle'})+'</section>'
 
     +'<section class="glass item"><h2>Spielstand</h2><p>'+(storageOK?'Dein Spielstand wird automatisch in diesem Browser gespeichert.':escapeHTML(storageWarning||'Lokales Speichern ist nicht verfügbar.'))+'</p><p>Lade eine JSON-Datei als Sicherung herunter. Du kannst sie auf einem anderen Gerät oder unter einer anderen Adresse wieder importieren.</p><div class="button-row">'
-    +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+button('Lokale Sicherung wiederherstellen','restore-backup',{class:'subtle'})+'</div>'+button('Sicherung vor V1.4 wiederherstellen','restore-migration-backup',{class:'subtle'})+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
+    +button('Spielstand herunterladen','export',{class:'accent'})+button('Spielstand importieren','import',{class:'subtle'})+button('Lokale Sicherung wiederherstellen','restore-backup',{class:'subtle'})+'</div>'
+    +(hasDamagedRaw?'<p>Die Originaldatei ist nicht direkt importierbar. Sichere sie separat, bevor du den Stand ersetzt.</p>'+button('Beschädigten Originalstand herunterladen','export-corrupt',{class:'subtle'}):'')
+    +button('Sicherung vor V1.4 wiederherstellen','restore-migration-backup',{class:'subtle'})+button('Lokalen Spielstand zurücksetzen','reset',{class:'danger'})+'</section></div>';
 }

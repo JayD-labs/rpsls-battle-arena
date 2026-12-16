@@ -23,6 +23,8 @@ jobs:
       - run: node scripts/smoke.mjs
       - run: ARENA_BROWSER=webkit node scripts/smoke.mjs
       - run: node scripts/pwa-smoke.mjs
+      - run: node scripts/polish-smoke.mjs
+      - run: ARENA_BROWSER=webkit node scripts/polish-smoke.mjs
 
       - run: node scripts/release-audit.mjs
       - run: ARENA_BROWSER=webkit node scripts/release-audit.mjs

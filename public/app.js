@@ -23,6 +23,7 @@ const pages={
 let initial;
 try{initial=readSave(localStorage);}catch{initial={state:fresh(),raw:'',blocked:true,warning:'Lokaler Speicher ist nicht verfügbar.'};}
 let s=initial.state, stored=initial.raw, storageBlocked=initial.blocked, storageWarning=initial.warning, storageOK=!initial.blocked;
+let damagedRaw=initial.blocked?initial.raw:'';
 let page='', locked=false, buyQuantity=1;
 let last=null, stage='ready', pending=chooseRival(s.rival,s.history), showTutorial=!s.settings.tutorial;
 let toastTimer, lastPersist=0, focusOnRoute=false;
@@ -52,7 +53,7 @@ function persist(replace=false,options={}) {
       saveWarning(result.conflict?'Ein anderer Tab hat den Spielstand geändert. Speichern pausiert. Exportiere deinen Fortschritt vor einem Neuladen.':'Spielstand beschädigt. Bitte Sicherung wiederherstellen oder importieren.',true);
       return false;
     }
-    stored=result.raw;storageOK=true;storageBlocked=false;storageWarning='';
+    stored=result.raw;storageOK=true;storageBlocked=false;storageWarning='';damagedRaw='';
     const warning=$('#save-warning');if(warning)warning.hidden=true;
     return true;
   }catch{saveWarning('Lokales Speichern fehlgeschlagen. Bitte exportiere deinen Spielstand.');return false;}
@@ -63,7 +64,8 @@ function updateFromStorage(){
     const raw=localStorage.getItem(KEY)??'';
     if(stored!==raw){
       if(!raw){saveWarning('Spielstand wurde in einem anderen Tab entfernt. Speichern pausiert.',true);return;}
-      const imported=restore(JSON.parse(raw));
+      let imported;
+      try{imported=restore(JSON.parse(raw));}catch(error){damagedRaw=raw;throw error;}
       const newHistory=imported.history.join()!==s.history.join()||imported.rival!==s.rival||JSON.stringify(imported.match)!==JSON.stringify(s.match);
       s=imported;stored=raw;
       if(newHistory){pending=chooseRival(s.rival,s.history);last=null;stage='ready';}
@@ -106,13 +108,23 @@ function renderMore(){
 }
 const arenaView=()=>createArenaView({s,last,stage,locked,showTutorial});
 const duel=()=>arenaView().duel(),matchControls=()=>arenaView().matchControls();
-const views={arena:()=>arenaView().arena(),upgrades:()=>renderShop(s,buyQuantity),prestige:()=>renderPrestige(s,readOnlyTab||storageBlocked),gegner:()=>renderRivals(s),statistik:()=>renderStats(s),bestenliste:()=>renderRanks(s),erfolge:()=>renderAchievements(s),regeln:renderRules,einstellungen:()=>renderSettings(s,storageOK,storageWarning),mehr:renderMore,challenges:()=>renderChallenges(s,locked),profil:()=>renderProfile(s)};
-function renderView(preserve=true) {
+const views={arena:()=>arenaView().arena(),upgrades:()=>renderShop(s,buyQuantity),prestige:()=>renderPrestige(s,readOnlyTab||storageBlocked),gegner:()=>renderRivals(s),statistik:()=>renderStats(s),bestenliste:()=>renderRanks(s),erfolge:()=>renderAchievements(s),regeln:renderRules,einstellungen:()=>renderSettings(s,storageOK,storageWarning,Boolean(damagedRaw)),mehr:renderMore,challenges:()=>renderChallenges(s,locked),profil:()=>renderProfile(s)};
+function renderView(preserve=true,preserveProfileDraft=true) {
   const active=document.activeElement;
+  const profileField=preserve&&preserveProfileDraft&&page==='profil'?$('#profile-name'):null;
+  const draft=profileField&&profileField.value!==profileField.defaultValue?{
+    value:profileField.value,focused:active===profileField,start:profileField.selectionStart,
+    end:profileField.selectionEnd,direction:profileField.selectionDirection
+  }:null;
   const action=preserve?active?.dataset.action:undefined, id=active?.dataset.id, move=active?.dataset.move;
   const detailStates=preserve?Object.fromEntries([...$('#content').querySelectorAll('details[id]')].map(e=>[e.id,e.open])):{};
   $('#content').innerHTML=views[page]();
   for(const [key,open] of Object.entries(detailStates)){const detail=document.getElementById(key);if(detail)detail.open=open;}
+  if(draft){
+    const field=$('#profile-name');
+    field.value=draft.value;
+    if(draft.focused){field.focus({preventScroll:true});field.setSelectionRange(draft.start,draft.end,draft.direction);}
+  }
   if(action){
     const same=[...$('#content').querySelectorAll('[data-action]')].find(e=>e.dataset.action===action&&e.dataset.id===id&&e.dataset.move===move);
     if(same&&!same.disabled) same.focus({preventScroll:true});
@@ -224,21 +236,24 @@ function loadSave(next,options={}) {
   const previous=s;
   s=next;
   if(!persist(true,options)){s=previous;renderView();return false;}
-  last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;renderView();return true;
+  last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;renderView(true,false);return true;
 }
 function exportSave(){
   if(!readOnlyTab){updateFromStorage();advance(s,Date.now(),!document.hidden);persist();}
-  const url=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));
+  downloadSave(JSON.stringify(s,null,2),'spielstand','json','application/json');
+}
+function downloadSave(data,label,extension,type){
+  const url=URL.createObjectURL(new Blob([data],{type}));
   const link=document.createElement('a');
   link.href=url;
-  link.download='rpsls-spielstand-'+new Date().toISOString().slice(0,10)+'.json';
+  link.download='rpsls-'+label+'-'+new Date().toISOString().slice(0,10)+'.'+extension;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function action(name,control) {
-  if(readOnlyTab&&!['export','tutorial-show'].includes(name)){announce(tabWarning);return;}
+  if(readOnlyTab&&!['export','export-corrupt','tutorial-show'].includes(name)){announce(tabWarning);return;}
   if(name==='move') return move(Number(control.dataset.move));
   if(locked) return;
   if(['match-start','match-exit','match-replay','cup-start','tournament-next','select-rival'].includes(name)){
@@ -263,7 +278,7 @@ async function action(name,control) {
     return run();
   }
   if(name==='profile-name'){
-    const value=$('#profile-name').value;updateFromStorage();setProfile(s,'name',value);persist();renderView();announce('Profil gespeichert');return;
+    const value=$('#profile-name').value;updateFromStorage();setProfile(s,'name',value);persist();renderView(true,false);announce('Profil gespeichert');return;
   }
   if(name==='cosmetic'){
     updateFromStorage();const [key,value]=control.dataset.id.split(':');
@@ -309,6 +324,7 @@ async function action(name,control) {
     renderView();return;
   }
   if(name==='export') return exportSave();
+  if(name==='export-corrupt'&&damagedRaw) return downloadSave(damagedRaw,'original-beschaedigt','txt','text/plain');
   if(name==='import') return $('#import-file').click();
   if(name==='restore-backup') return confirm('Sicherung wiederherstellen?','Der aktuelle Spielstand wird durch die letzte lokale Sicherung ersetzt.','Wiederherstellen',()=>{if(loadSave(readBackup(localStorage)))announce('Sicherung wiederhergestellt.');});
   if(name==='reset'){
@@ -352,7 +368,7 @@ $('#import-file').addEventListener('change',async e=>{
 window.addEventListener('hashchange',route);
 window.addEventListener('storage',e=>{
   if(e.key!==KEY||locked)return;
-  if(readOnlyTab){try{const next=readSave(localStorage);s=next.state;stored=next.raw;last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;renderView();}catch{}return;}
+  if(readOnlyTab){try{const next=readSave(localStorage);s=next.state;stored=next.raw;damagedRaw=next.blocked?next.raw:'';last=null;stage='ready';pending=chooseRival(s.rival,s.history);showTutorial=!s.settings.tutorial;renderView();}catch{}return;}
   updateFromStorage();renderView();
 });
 motionPreference.addEventListener('change',header);
